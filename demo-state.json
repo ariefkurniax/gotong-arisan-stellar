@@ -1,0 +1,49 @@
+{
+  "network": "stellar-testnet",
+  "generatedAt": "2026-12-20T03:55:33.834Z",
+  "group": {
+    "name": "Arisan Gotong Demo",
+    "organizer": "GA2GLI6FMHJ4RM45AIDVC5UQSFMA3MAEEAEEZLYQG43NSRPVDN2YDF7W",
+    "members": [
+      "GCGNUCX7T647XCHUI6BJCGRKFL46C5DM2ETJY5P7LD6QJBN5R4F4LAXY",
+      "GC7CH75ZA3GIPM3W5YYJCDUDWCDJVLP2ATDN6B56R36MD6QRCBPDULP7",
+      "GADFNPKM6BEMN7DBAHYPQWKBLAXE5OW62NKJHSWAMX5FANBJJN64W3OA"
+    ],
+    "contributionXlm": "5",
+    "registerTx": "bb3f3dc8390422a9e97681ec832a2997e1e6f4379ccdc36d651fcaaa5ab134c5",
+    "membersSha256": "6a0c94392a8ad2a0a1bc8b386d687ad7ff104e030119c7ac4136ed617eb28b1f"
+  },
+  "round": {
+    "number": 1,
+    "recipient": "GCGNUCX7T647XCHUI6BJCGRKFL46C5DM2ETJY5P7LD6QJBN5R4F4LAXY",
+    "unlockAt": 1797738916,
+    "reclaimAt": 1798343716,
+    "contributions": [
+      {
+        "from": "GC7CH75ZA3GIPM3W5YYJCDUDWCDJVLP2ATDN6B56R36MD6QRCBPDULP7",
+        "hash": "87fec909622251f21ae43d2061f4669570e46822cc94d931bb91d9282b68ec6e",
+        "balanceId": "00000000dee371ac7926af74856f62e2900ad5909437d2a08f9eae8d84174039b7b66683"
+      },
+      {
+        "from": "GADFNPKM6BEMN7DBAHYPQWKBLAXE5OW62NKJHSWAMX5FANBJJN64W3OA",
+        "hash": "9a5f1e0d2f3ad9f6f1bdbdf9ac1560fcaa28a3216464db2a44e8efa3192b23ad",
+        "balanceId": "00000000a33be762cba2812eac01f5f9f10ec97eb520d9c1931a3f518825c39e19c724cb"
+      }
+    ],
+    "earlyClaimRejected": true,
+    "claims": [
+      {
+        "hash": "354dbaf21151b220f5b7c9758b1819cc66185d4b424b6d2cea4a50ac677d859c"
+      },
+      {
+        "hash": "148b1733f36db5d050066821ec7d6c0c089a0f98963d125ae1fd85805b861fe8"
+      }
+    ],
+    "recipientBalanceBefore": 10000,
+    "recipientBalanceAfter": 10009.99997
+  },
+  "explorer": {
+    "organizer": "https://stellar.expert/explorer/testnet/account/GA2GLI6FMHJ4RM45AIDVC5UQSFMA3MAEEAEEZLYQG43NSRPVDN2YDF7W",
+    "registerTx": "https://stellar.expert/explorer/testnet/tx/bb3f3dc8390422a9e97681ec832a2997e1e6f4379ccdc36d651fcaaa5ab134c5"
+  }
+}

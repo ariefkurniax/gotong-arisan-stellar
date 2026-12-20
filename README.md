@@ -1,0 +1,122 @@
+# Gotong — Arisan Tanpa Bendahara
+
+**Rotating savings (arisan / ROSCA) on Stellar where the organizer never holds the money.**
+
+Arisan is how millions of Indonesians save together: a group contributes a fixed
+amount every round, and each round one member takes the whole pot, rotating until
+everyone has received once. The same pattern exists worldwide — tandas, tontine,
+chit funds, susu. Its classic failure is trust: all the money passes through the
+treasurer (*bendahara*), records live in a notebook or a WhatsApp chat, and members
+cannot verify who has actually paid. Treasurers disappear; notebooks get edited.
+
+Gotong removes the treasurer from the money path entirely, using Stellar's native
+**claimable balances with time predicates**:
+
+- Each contribution is locked as a claimable balance payable **only** to that
+  round's recipient, and **only at/after the round's unlock time**
+  (`NOT(before unlockAt)` predicate).
+- If the recipient never claims, the sender can reclaim after a later deadline.
+- The organizer is **not a claimant on any contribution** — cryptographically,
+  they cannot touch the pot.
+- The group configuration (name, member-set hash, rotation-order hash,
+  contribution) is recorded on-chain in the organizer's account data entries.
+- Every contribution and claim is a public Stellar transaction. The ledger is
+  the group ledger book; any member can verify the whole history in an explorer.
+
+## Who it is for
+
+- Arisan groups in Indonesia — family, neighbourhood (RT/RW), office, UMKM
+  (small-business) circles — who want the social savings habit without the
+  treasurer risk.
+- Indonesian migrant workers contributing to a group back home: Stellar settles
+  in seconds for a fraction of a cent, from anywhere.
+- Any ROSCA worldwide (tandas, tontine, chit fund, susu) with the same trust problem.
+
+## How to run
+
+Requirements: Node.js ≥ 20 and internet access (Stellar testnet + Friendbot).
+No real money, no API keys, no secrets needed.
+
+```bash
+npm install
+npm run demo
+```
+
+That one command runs the full flow on **Stellar testnet**:
+
+1. Creates an organizer + 3 member accounts, funded free via Friendbot.
+2. Registers the group on-chain (`manageData`).
+3. Round 1: the two non-recipient members lock 5 XLM each as claimable
+   balances payable only to the round-1 recipient after the unlock time.
+4. Attempts an early claim — the network rejects it (the lock is real).
+5. Waits for the unlock time, the recipient claims both contributions, and
+   the balance increase (pot minus tiny fees) is verified and printed.
+
+Tx hashes and public keys are written to `demo-state.json` (never secrets).
+
+Run the unit tests (rotation logic + claim predicates, no network):
+
+```bash
+npm test
+```
+
+### Environment variables (all optional, no secrets required)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GOTONG_CONTRIBUTION_XLM` | `5` | Contribution per member per round (testnet XLM) |
+| `GOTONG_UNLOCK_SECONDS` | `75` | Seconds until the round pot unlocks in the demo |
+| `GOTONG_ORGANIZER_SECRET` | *(ephemeral)* | Testnet organizer secret key, if you want a persistent organizer account |
+| `STELLAR_HORIZON_URL` | `https://horizon-testnet.stellar.org` | Horizon endpoint |
+
+## Verified on Stellar testnet
+
+A recorded run is committed in [`demo-state.json`](demo-state.json): group
+registration tx, both locked-contribution txs with their claimable balance IDs,
+the rejected early claim, both claim txs, and the recipient balance before/after.
+Every hash can be checked on
+[stellar.expert testnet explorer](https://stellar.expert/explorer/testnet).
+
+## How it works
+
+```
+Round r:  recipient = members[(r-1) % n]
+          every other member ──createClaimableBalance──▶ locked balance
+                                   claimants: [recipient after unlockAt,
+                                               sender    after reclaimAt]
+          recipient ──claimClaimableBalance (after unlockAt)──▶ pot
+```
+
+- `src/rotation.js` — pure rotation/pot logic, unit-tested.
+- `src/predicates.js` — the time-lock claimants; the heart of the design.
+- `src/stellar.js` — Horizon client: Friendbot, group registration,
+  contribute, claim.
+- `src/demo.js` — the one-command end-to-end demo above.
+
+## Honest limitations
+
+- **Default risk is social, not solved by cryptography.** A member who receives
+  the pot early could stop contributing in later rounds. Gotong makes every
+  payment (and non-payment) publicly verifiable, which strengthens social
+  enforcement, but it cannot force future contributions. Roadmap: on-chain
+  reputation from completed cycles, optional collateral, and ordering by trust.
+- **Testnet XLM demo.** Mainnet would use a stablecoin (e.g. USDC on Stellar)
+  so the pot keeps rupiah/dollar value; the claimable-balance design is
+  asset-agnostic and unchanged.
+- **Identity is off-chain.** Groups still know each other socially; Gotong does
+  not do KYC. That is deliberate for community arisan.
+- **No Soroban contract yet.** Native claimable balances were chosen because
+  they need no custodian, cost almost nothing, and are enforced by the network
+  itself. A Soroban contract is the roadmap for automatic round scheduling and
+  reputation scoring.
+
+## Roadmap
+
+1. Web UI for groups: create group, share invite link, watch rounds fill and unlock.
+2. USDC (mainnet) contributions + rupiah on/off-ramp guidance.
+3. Soroban contract for round scheduling, late flags, and reputation.
+4. WhatsApp-friendly notifications (where arisan groups actually live).
+
+## License
+
+MIT
