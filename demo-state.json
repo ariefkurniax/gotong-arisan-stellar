@@ -45,5 +45,95 @@
   "explorer": {
     "organizer": "https://stellar.expert/explorer/testnet/account/GA2GLI6FMHJ4RM45AIDVC5UQSFMA3MAEEAEEZLYQG43NSRPVDN2YDF7W",
     "registerTx": "https://stellar.expert/explorer/testnet/tx/bb3f3dc8390422a9e97681ec832a2997e1e6f4379ccdc36d651fcaaa5ab134c5"
+  },
+  "extendedDemo": {
+    "generatedAt": "2026-12-21T03:14:46.055Z",
+    "group": {
+      "name": "Arisan Gotong Demo",
+      "organizer": "GA2GLI6FMHJ4RM45AIDVC5UQSFMA3MAEEAEEZLYQG43NSRPVDN2YDF7W",
+      "members": [
+        "GA4POAYXBF5XR75KY5QXKON2KQ4S46AXE345TT5UROMIY467UZWAEQZJ",
+        "GBKHOCHCNXGKEBMO2TR2A3RCR3TMZSEP4FFUGTZCVKB3KJZBI4VTRPEG",
+        "GAXAMA2FDURS3UTIYZ3TVYGW4RSUK6SGKTC6MGYYFHKEDLCOH6A3PKJR"
+      ],
+      "contributionXlm": "5",
+      "registerTx": "345d6438419a3711c02cf8c1781f30d3edaedb85ccea81d3275c6bf4c0cb4d8b",
+      "membersSha256": "8c36ba61f474a62934f53f0f3bbb7c0531f0d8a43eaa8ad569684ceb37958e04"
+    },
+    "round1": {
+      "number": 1,
+      "recipient": "GA4POAYXBF5XR75KY5QXKON2KQ4S46AXE345TT5UROMIY467UZWAEQZJ",
+      "unlockAt": 1797822736,
+      "reclaimAt": 1798427536,
+      "contributions": [
+        {
+          "from": "GBKHOCHCNXGKEBMO2TR2A3RCR3TMZSEP4FFUGTZCVKB3KJZBI4VTRPEG",
+          "hash": "b98d822d8344f39fab60ece087eb91e54a1b4e8b34d4a22c99160378ec3a737a",
+          "balanceId": "00000000851b61eb9839f456d072d3ffc8045ed19a845c7031ad930287189712d7792923"
+        },
+        {
+          "from": "GAXAMA2FDURS3UTIYZ3TVYGW4RSUK6SGKTC6MGYYFHKEDLCOH6A3PKJR",
+          "hash": "ba2cde091b4d39c07a77cd38000964a3a102b2009ad59c95d040b32e893b2a76",
+          "balanceId": "00000000ac4a917d47286bccd04b49b6d6f9909e0f539a5b344bef15e9ed816f783f0692"
+        }
+      ],
+      "earlyClaimRejected": true,
+      "claims": [
+        {
+          "hash": "f23f515dc3c7179ba4273580f9f19d2a46263f5ac3a1d5f52c594f0b15c50715"
+        },
+        {
+          "hash": "c2cee84f6705f0fba4ee780f500638d9ebf8f75b6abf3fcc46eb82834660a1d6"
+        }
+      ],
+      "recipientBalanceBefore": 10000,
+      "recipientBalanceAfter": 10009.99997
+    },
+    "round2": {
+      "number": 2,
+      "recipient": "GBKHOCHCNXGKEBMO2TR2A3RCR3TMZSEP4FFUGTZCVKB3KJZBI4VTRPEG",
+      "unlockAt": 1797822786,
+      "reclaimAt": 1798427586,
+      "contributions": [
+        {
+          "from": "GA4POAYXBF5XR75KY5QXKON2KQ4S46AXE345TT5UROMIY467UZWAEQZJ",
+          "hash": "c1212779e46459fa77b12efb33c83cc625e00d0cfbe4b50d72d3e47af79f5a9a",
+          "balanceId": "000000007c44ed39612414f94d5bcd747e60bd8a459d6854d9922c0370e54fc27cd17d92"
+        },
+        {
+          "from": "GAXAMA2FDURS3UTIYZ3TVYGW4RSUK6SGKTC6MGYYFHKEDLCOH6A3PKJR",
+          "hash": "5a562a53307f50802a4b233a645d3f81934052205389e8745e83913a417e2036",
+          "balanceId": "00000000fce86e2f0e1e3de1d75a8c0439c41e950cf871dcbb22cbb71c6be7e6af2c549b"
+        }
+      ],
+      "earlyClaimRejected": true,
+      "claims": [
+        {
+          "hash": "157144f3f3d3e26befdaf17d9039a6883e67fd4999e9a1dc016974aebe164a91"
+        },
+        {
+          "hash": "ac47f919f8d89a12aff7a560b6b851005deb53a340ed872ed9931ff49a8a6405"
+        }
+      ],
+      "recipientBalanceBefore": 9994.99999,
+      "recipientBalanceAfter": 10004.99996
+    },
+    "reclaim": {
+      "sender": "GA4POAYXBF5XR75KY5QXKON2KQ4S46AXE345TT5UROMIY467UZWAEQZJ",
+      "recipient": "GAXAMA2FDURS3UTIYZ3TVYGW4RSUK6SGKTC6MGYYFHKEDLCOH6A3PKJR",
+      "amountXlm": "2",
+      "unlockAt": 1797822821,
+      "reclaimAt": 1797822876,
+      "contribution": {
+        "from": "GA4POAYXBF5XR75KY5QXKON2KQ4S46AXE345TT5UROMIY467UZWAEQZJ",
+        "hash": "08a47be8e0c78a01bfc1eb9e9917a786dad551010ec36f43edb6256a975f41b5",
+        "balanceId": "00000000e280728dbc3ca855b9da54cb3efaee63942089e7ef952305f57980948ef61941"
+      },
+      "recipientClaimed": false,
+      "earlyReclaimRejected": true,
+      "reclaimTx": "2bea1e6975365e6ab44f2587d19012c70fea240bc8cce95016bc01d4b4529a4d",
+      "senderBalanceBefore": 10002.99995,
+      "senderBalanceAfter": 10004.99993
+    }
   }
 }

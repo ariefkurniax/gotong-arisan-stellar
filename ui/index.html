@@ -10,6 +10,8 @@
 <script>
 const out=document.getElementById('out');
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const preset=new URLSearchParams(location.search).get('addr');
+if(preset){document.getElementById('addr').value=preset;setTimeout(()=>document.getElementById('go').click(),50)}
 document.getElementById('go').onclick=async()=>{
  const a=document.getElementById('addr').value.trim();
  if(!/^G[A-Z2-7]{55}$/.test(a)){out.innerHTML='<p>Alamat tidak valid.</p>';return}

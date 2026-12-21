@@ -97,6 +97,18 @@ That one command runs the full flow on **Stellar testnet**:
 
 Tx hashes and public keys are written to `demo-state.json` (never secrets).
 
+```bash
+npm run demo:extended
+```
+
+The extended demo proves the two money paths the round-1 demo does not:
+rotation actually shifts (round 1 pays member 1, round 2 pays member 2,
+and the round-1 recipient contributes in round 2; an early claim in round
+2 is rejected, the pot is claimed after unlock), and sender reclaim (a
+contribution whose recipient never claims is reclaimed by the sender after
+`reclaimAt`; an early reclaim attempt is rejected first). Results merge
+into `demo-state.json` under `extendedDemo`.
+
 Run the unit tests (rotation logic + claim predicates, no network):
 
 ```bash
@@ -114,11 +126,21 @@ npm test
 
 ## Verified on Stellar testnet
 
-A recorded run is committed in [`demo-state.json`](demo-state.json): group
-registration tx, both locked-contribution txs with their claimable balance IDs,
-the rejected early claim, both claim txs, and the recipient balance before/after.
-Every hash can be checked on
+Recorded runs are committed in [`demo-state.json`](demo-state.json). Every
+hash can be checked on
 [stellar.expert testnet explorer](https://stellar.expert/explorer/testnet).
+
+Extended demo run (21 Dec 2026, testnet XLM, no real money): group
+registration `345d6438…b4d8b`; round 1 recipient member 1, locked
+`b98d822d…737a` + `ba2cde09…2a76`, early claim rejected
+(`op_cannot_claim`), claimed `f23f515d…0715` + `c2cee84f…a1d6`, balance
+10000 → 10009.99997 XLM. Round 2 recipient shifted to member 2, locked
+`c1212779…5a9a` (from the round-1 recipient) + `5a562a53…2036`, early
+claim rejected (`op_cannot_claim`), claimed `157144f3…4a91` +
+`ac47f919…6405`, balance 9994.99999 → 10004.99996 XLM. Sender reclaim:
+2 XLM locked `08a47be8…41b5` for a recipient who never claimed, early
+reclaim rejected (`op_cannot_claim`), sender reclaimed after `reclaimAt`
+in `2bea1e69…a4d`, balance 10002.99995 → 10004.99993 XLM.
 
 ## How it works
 
@@ -135,6 +157,7 @@ Round r:  recipient = members[(r-1) % n]
 - `src/stellar.js` — Horizon client: Friendbot, group registration,
   contribute, claim.
 - `src/demo.js` — the one-command end-to-end demo above.
+- `src/demo-extended.js` — round-2 rotation shift + sender reclaim proof.
 
 ## Honest limitations
 
