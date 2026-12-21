@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotong — Cek Arisan (testnet)</title>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{cursor:pointer}.card{border:1px solid #ccc;border-radius:12px;padding:14px;margin:12px 0;word-break:break-all}.muted{color:#555}</style></head>
+<body><h1>Gotong — Arisan Tanpa Bendahara</h1>
+<p class="muted">Halaman baca-saja Stellar <b>testnet</b>. Tempel alamat penerima giliran untuk melihat claimable balance yang masih terkunci untuknya: siapa sponsor/pengirimnya, jumlah pot, dan predicate waktunya. Tidak ada kunci, tidak ada tanda tangan, tidak ada uang asli.</p>
+<label>Alamat penerima (G…)<input id="addr" placeholder="G..." autocomplete="off"></label>
+<button id="go">Cek pot terkunci di Horizon testnet</button>
+<div id="out"></div>
+<script>
+const out=document.getElementById('out');
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('go').onclick=async()=>{
+ const a=document.getElementById('addr').value.trim();
+ if(!/^G[A-Z2-7]{55}$/.test(a)){out.innerHTML='<p>Alamat tidak valid.</p>';return}
+ out.textContent='Memuat dari Horizon testnet…';
+ try{
+  const u='https://horizon-testnet.stellar.org/claimable_balances?claimant='+encodeURIComponent(a)+'&limit=50';
+  const r=await fetch(u); if(!r.ok) throw new Error('Horizon '+r.status);
+  const j=await r.json(); const rows=(j._embedded&&j._embedded.records)||[];
+  if(!rows.length){out.innerHTML='<p>Tidak ada claimable balance aktif untuk alamat ini (sudah diklaim semua, atau belum ada iuran masuk).</p>';return}
+  out.innerHTML=rows.map(b=>{
+    const asset=b.asset==='native'?'XLM':esc(b.asset);
+    const claimants=(b.claimants||[]).map(c=>'<li>'+esc(c.destination)+'<br><span class="muted">'+esc(JSON.stringify(c.predicate))+'</span></li>').join('');
+    return '<div class="card"><b>'+esc(b.amount)+' '+asset+'</b> terkunci<br>Sponsor/pengirim: '+esc(b.sponsor||'-')+'<br>ID: '+esc(b.id)+'<br>Claimant + predicate waktu:<ul>'+claimants+'</ul></div>';
+  }).join('');
+ }catch(e){out.innerHTML='<p>Gagal memuat: '+esc(e.message)+'</p>'}
+};
+</script></body></html>

@@ -32,6 +32,49 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   in seconds for a fraction of a cent, from anywhere.
 - Any ROSCA worldwide (tandas, tontine, chit fund, susu) with the same trust problem.
 
+## How Gotong differs from other Stellar ROSCAs
+
+ROSCA on Stellar is not new, and Gotong does not claim to be first. Existing
+approaches put the rotation logic in a Soroban contract, which means deploying
+and trusting contract code as the custodian of the pot. Gotong takes the
+opposite position: no smart contract at all. Each contribution is a native
+claimable balance with a time predicate, enforced by the Stellar network
+itself. The organizer is not a claimant on any contribution and cannot touch
+the pot even if they wanted to; there is no contract to audit, upgrade, or
+exploit, and the cost per contribution is a fraction of a cent. The trade-off
+is honest: a contract can automate scheduling and reputation, Gotong cannot —
+it trades features for the smallest possible trust surface.
+
+## Why Stellar native
+
+Claimable balances with time predicates are a Stellar-native primitive: money
+that is payable only to one named recipient, only after a named time, and
+reclaimable by the sender after a later deadline if never claimed. On most
+chains that escrow shape requires deploying a contract; on Stellar it is one
+operation, settled in seconds, verifiable by anyone in an explorer. That is
+exactly the shape of an arisan round, so the ledger itself becomes the group
+ledger book — who paid, how much is locked, and when it unlocks are public
+facts, not entries in a treasurer's notebook.
+
+## Business model (honest, no traction claimed)
+
+Gotong is free for small community groups: members pay only Stellar network
+fees (a fraction of a cent per contribution). The revenue model, if it grows,
+is a small per-active-group service fee paid by organizers/communities for
+the convenience layer around the free core — round reminders, payment reports,
+and support — never a cut of the pot, because Gotong never holds the pot.
+No traction is claimed: this is a working testnet demo, not a launched product
+with users.
+
+## Read-only member UI
+
+[`ui/index.html`](ui/index.html) is a single static page (no build step, no
+keys, no signing) that reads Horizon testnet: paste a round recipient's
+address to see the claimable balances still locked for them — sponsor/sender,
+amount, and the time predicate. Members can verify who has paid and when the
+pot unlocks without trusting the organizer's notebook. Open the file in a
+browser, or serve the folder with any static file server.
+
 ## How to run
 
 Requirements: Node.js ≥ 20 and internet access (Stellar testnet + Friendbot).
@@ -112,7 +155,8 @@ Round r:  recipient = members[(r-1) % n]
 
 ## Roadmap
 
-1. Web UI for groups: create group, share invite link, watch rounds fill and unlock.
+1. Full web UI for groups: create group, share invite link, watch rounds fill
+   and unlock. (A read-only verification page already ships in `ui/index.html`.)
 2. USDC (mainnet) contributions + rupiah on/off-ramp guidance.
 3. Soroban contract for round scheduling, late flags, and reputation.
 4. WhatsApp-friendly notifications (where arisan groups actually live).
