@@ -70,10 +70,21 @@ with users.
 
 [`ui/index.html`](ui/index.html) is a single static page (no build step, no
 keys, no signing) that reads Horizon testnet: paste a round recipient's
-address to see the claimable balances still locked for them — sponsor/sender,
-amount, and the time predicate. Members can verify who has paid and when the
-pot unlocks without trusting the organizer's notebook. Open the file in a
-browser, or serve the folder with any static file server.
+address to see the claimable balances still locked for them — total pot,
+sender of each contribution, and the unlock/reclaim times in plain language.
+Members can verify who has paid and when the pot unlocks without trusting the
+organizer's notebook. Open the file in a browser, or serve the folder with
+any static file server.
+
+**Live locked example (testnet, created 24 Dec 2026):** one 5 XLM
+contribution is locked right now for recipient
+`GB2ERLVZXIH7YZTK2LXSDRVJF5IXAAZSIEHNBBIJLYIAGXZPLVIBNZGM` — claimable by
+that recipient only from 23 Jan 2027 09:00 WIB, reclaimable by the sender
+only from 30 Jan 2027 if never claimed (lock tx
+`7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8`).
+Open `ui/index.html` and click the live-example button, or check the
+[claimable balance on the testnet explorer](https://stellar.expert/explorer/testnet/claimable-balance/000000003bbf329bffd800bcfd00fa07aeb28014db1a2ecb5d6812beff4f4e91df35778b).
+Nobody else — in particular no organizer — is a claimant.
 
 ## How to run
 

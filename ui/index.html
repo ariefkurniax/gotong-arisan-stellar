@@ -1,17 +1,38 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gotong — Cek Arisan (testnet)</title>
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{cursor:pointer}.card{border:1px solid #ccc;border-radius:12px;padding:14px;margin:12px 0;word-break:break-all}.muted{color:#555}</style></head>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{cursor:pointer}.card{border:1px solid #ccc;border-radius:12px;padding:14px;margin:12px 0;word-break:break-all}.muted{color:#555}.total{font-size:1.15em;font-weight:700}details{margin-top:8px}summary{cursor:pointer;color:#555}</style></head>
 <body><h1>Gotong — Arisan Tanpa Bendahara</h1>
-<p class="muted">Halaman baca-saja Stellar <b>testnet</b>. Tempel alamat penerima giliran untuk melihat claimable balance yang masih terkunci untuknya: siapa sponsor/pengirimnya, jumlah pot, dan predicate waktunya. Tidak ada kunci, tidak ada tanda tangan, tidak ada uang asli.</p>
+<p class="muted">Halaman baca-saja Stellar <b>testnet</b>. Tempel alamat penerima giliran untuk melihat claimable balance yang masih terkunci untuknya: siapa pengirimnya, berapa potnya, dan kapan buka kuncinya. Tidak ada kunci, tidak ada tanda tangan, tidak ada uang asli — pengurus tidak pernah memegang pot.</p>
 <label>Alamat penerima (G…)<input id="addr" placeholder="G..." autocomplete="off"></label>
 <button id="go">Cek pot terkunci di Horizon testnet</button>
+<button id="example" type="button">Lihat contoh live terkunci (testnet, 5 XLM, buka 23 Jan 2027)</button>
 <div id="out"></div>
 <script>
 const out=document.getElementById('out');
+const EXAMPLE_RECIPIENT='GB2ERLVZXIH7YZTK2LXSDRVJF5IXAAZSIEHNBBIJLYIAGXZPLVIBNZGM';
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// Horizon predicate for Gotong locks: {not:{abs_before_epoch:"<unix>"}}
+// meaning "claimable only at/after that time". Anything else is shown raw.
+function unlockEpoch(predicate){
+  const e=predicate&&predicate.not&&predicate.not.abs_before_epoch;
+  const n=Number(e); return Number.isFinite(n)&&n>0?n:null;
+}
+function fmtTime(epoch){
+  return new Date(epoch*1000).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'});
+}
+function claimantLine(c,queried,sponsor){
+  const epoch=unlockEpoch(c.predicate);
+  const role=c.destination===queried?'Penerima giliran':(c.destination===sponsor?'Pengirim (reclaim bila tidak diklaim)':'Claimant lain');
+  const when=epoch?('bisa klaim mulai <b>'+esc(fmtTime(epoch))+'</b>'):'predicate: '+esc(JSON.stringify(c.predicate));
+  return '<li><b>'+esc(role)+'</b> — '+when+'<br><span class="muted">'+esc(c.destination)+'</span></li>';
+}
 const preset=new URLSearchParams(location.search).get('addr');
 if(preset){document.getElementById('addr').value=preset;setTimeout(()=>document.getElementById('go').click(),50)}
+document.getElementById('example').onclick=()=>{
+  document.getElementById('addr').value=EXAMPLE_RECIPIENT;
+  document.getElementById('go').click();
+};
 document.getElementById('go').onclick=async()=>{
  const a=document.getElementById('addr').value.trim();
  if(!/^G[A-Z2-7]{55}$/.test(a)){out.innerHTML='<p>Alamat tidak valid.</p>';return}
@@ -21,10 +42,15 @@ document.getElementById('go').onclick=async()=>{
   const r=await fetch(u); if(!r.ok) throw new Error('Horizon '+r.status);
   const j=await r.json(); const rows=(j._embedded&&j._embedded.records)||[];
   if(!rows.length){out.innerHTML='<p>Tidak ada claimable balance aktif untuk alamat ini (sudah diklaim semua, atau belum ada iuran masuk).</p>';return}
-  out.innerHTML=rows.map(b=>{
-    const asset=b.asset==='native'?'XLM':esc(b.asset);
-    const claimants=(b.claimants||[]).map(c=>'<li>'+esc(c.destination)+'<br><span class="muted">'+esc(JSON.stringify(c.predicate))+'</span></li>').join('');
-    return '<div class="card"><b>'+esc(b.amount)+' '+asset+'</b> terkunci<br>Sponsor/pengirim: '+esc(b.sponsor||'-')+'<br>ID: '+esc(b.id)+'<br>Claimant + predicate waktu:<ul>'+claimants+'</ul></div>';
+  const total=rows.reduce((s,b)=>s+(Number(b.amount)||0),0);
+  const asset=rows.every(b=>b.asset==='native')?'XLM (testnet)':'campuran';
+  out.innerHTML='<p class="total">Total terkunci untuk penerima ini: '+esc(total.toFixed(7).replace(/\.?0+$/,''))+' '+esc(asset)+' dari '+rows.length+' iuran</p>'
+   +rows.map(b=>{
+    const bAsset=b.asset==='native'?'XLM':esc(b.asset);
+    const claimants=(b.claimants||[]).map(c=>claimantLine(c,a,b.sponsor)).join('');
+    return '<div class="card"><b>'+esc(String(Number(b.amount)))+' '+bAsset+'</b> terkunci<br>Pengirim/sponsor: '+esc(b.sponsor||'-')+'<ul>'+claimants+'</ul>'
+      +'<a href="https://stellar.expert/explorer/testnet/claimable-balance/'+encodeURIComponent(b.id)+'" target="_blank" rel="noopener">Lihat di explorer testnet</a>'
+      +'<details><summary>Detail teknis</summary><span class="muted">ID: '+esc(b.id)+'<br>'+esc(JSON.stringify(b.claimants))+'</span></details></div>';
   }).join('');
  }catch(e){out.innerHTML='<p>Gagal memuat: '+esc(e.message)+'</p>'}
 };
