@@ -2,6 +2,8 @@
 
 **Rotating savings (arisan / ROSCA) on Stellar where the organizer never holds the money.**
 
+![Gotong demo proof: contribute, time lock, claim/reclaim — verified on Stellar testnet](docs/demo-proof.png)
+
 Arisan is how millions of Indonesians save together: a group contributes a fixed
 amount every round, and each round one member takes the whole pot, rotating until
 everyone has received once. The same pattern exists worldwide — tandas, tontine,
