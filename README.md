@@ -155,6 +155,19 @@ claim rejected (`op_cannot_claim`), claimed `157144f3…4a91` +
 reclaim rejected (`op_cannot_claim`), sender reclaimed after `reclaimAt`
 in `2bea1e69…a4d`, balance 10002.99995 → 10004.99993 XLM.
 
+Judge quick verification — every transaction above, clickable:
+
+| Step | Testnet transaction |
+|---|---|
+| Group registration (manageData) | [`345d6438…4d8b`](https://stellar.expert/explorer/testnet/tx/345d6438419a3711c02cf8c1781f30d3edaedb85ccea81d3275c6bf4c0cb4d8b) |
+| Round 1 — recipient member 1: contributions locked | [`b98d822d…737a`](https://stellar.expert/explorer/testnet/tx/b98d822d8344f39fab60ece087eb91e54a1b4e8b34d4a22c99160378ec3a737a) + [`ba2cde09…2a76`](https://stellar.expert/explorer/testnet/tx/ba2cde091b4d39c07a77cd38000964a3a102b2009ad59c95d040b32e893b2a76) |
+| Round 1 — recipient member 1: pot claimed after unlock | [`f23f515d…0715`](https://stellar.expert/explorer/testnet/tx/f23f515dc3c7179ba4273580f9f19d2a46263f5ac3a1d5f52c594f0b15c50715) + [`c2cee84f…a1d6`](https://stellar.expert/explorer/testnet/tx/c2cee84f6705f0fba4ee780f500638d9ebf8f75b6abf3fcc46eb82834660a1d6) |
+| Round 2 — recipient shifted to member 2: contributions locked | [`c1212779…5a9a`](https://stellar.expert/explorer/testnet/tx/c1212779e46459fa77b12efb33c83cc625e00d0cfbe4b50d72d3e47af79f5a9a) + [`5a562a53…2036`](https://stellar.expert/explorer/testnet/tx/5a562a53307f50802a4b233a645d3f81934052205389e8745e83913a417e2036) |
+| Round 2 — recipient shifted to member 2: pot claimed after unlock | [`157144f3…4a91`](https://stellar.expert/explorer/testnet/tx/157144f3f3d3e26befdaf17d9039a6883e67fd4999e9a1dc016974aebe164a91) + [`ac47f919…6405`](https://stellar.expert/explorer/testnet/tx/ac47f919f8d89a12aff7a560b6b851005deb53a340ed872ed9931ff49a8a6405) |
+| Sender reclaim: contribution locked (recipient never claims) | [`08a47be8…41b5`](https://stellar.expert/explorer/testnet/tx/08a47be8e0c78a01bfc1eb9e9917a786dad551010ec36f43edb6256a975f41b5) |
+| Sender reclaim: reclaimed after `reclaimAt` | [`2bea1e69…a4d`](https://stellar.expert/explorer/testnet/tx/2bea1e6975365e6ab44f2587d19012c70fea240bc8cce95016bc01d4b4529a4d) |
+| Live locked example (24 Dec 2026, still locked) | [`7733a683…fa8`](https://stellar.expert/explorer/testnet/tx/7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8) |
+
 ## How it works
 
 ```
