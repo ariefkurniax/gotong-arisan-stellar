@@ -75,3 +75,69 @@ test("predicate guard rails", () => {
     lockedContributionClaimants({ recipient: A, sender: B, unlockAt: 2, reclaimAt: 2 }),
   );
 });
+
+import {
+  amountToStroops,
+  claimEligibility,
+  matchesLockedContribution,
+} from "../src/predicates.js";
+
+test("claim window boundaries: unlockAt-1 / unlockAt / reclaimAt-1 / reclaimAt / reclaimAt+1", () => {
+  const w = { unlockAt: 1_800_000_000, reclaimAt: 1_800_000_600 };
+  assert.deepEqual(claimEligibility(w, w.unlockAt - 1), { recipient: false, sender: false });
+  assert.deepEqual(claimEligibility(w, w.unlockAt), { recipient: true, sender: false });
+  assert.deepEqual(claimEligibility(w, w.reclaimAt - 1), { recipient: true, sender: false });
+  assert.deepEqual(claimEligibility(w, w.reclaimAt), { recipient: false, sender: true });
+  assert.deepEqual(claimEligibility(w, w.reclaimAt + 1), { recipient: false, sender: true });
+});
+
+test("organizer enforcement and input validation", () => {
+  const base = { recipient: A, sender: B, unlockAt: 1_800_000_000, reclaimAt: 1_800_000_600 };
+  // Pure organizer distinct from both parties: fine.
+  assert.equal(lockedContributionClaimants({ ...base, organizer: C }).length, 2);
+  // Organizer as recipient or sender: rejected.
+  assert.throws(() => lockedContributionClaimants({ ...base, organizer: A }), /organizer/);
+  assert.throws(() => lockedContributionClaimants({ ...base, organizer: B }), /organizer/);
+  // Bad StrKeys and timestamps rejected.
+  assert.throws(() => lockedContributionClaimants({ ...base, recipient: "not-a-key" }));
+  assert.throws(() => lockedContributionClaimants({ ...base, sender: A.slice(0, 55) + "A" }));
+  assert.throws(() => lockedContributionClaimants({ ...base, unlockAt: 0 }));
+  assert.throws(() => lockedContributionClaimants({ ...base, unlockAt: 1.5 }));
+  assert.throws(() => lockedContributionClaimants({ ...base, reclaimAt: 99_999_999_999 }));
+  // Amount validation in stroops.
+  assert.equal(amountToStroops("5"), 50_000_000n);
+  assert.equal(amountToStroops("0.0000001"), 1n);
+  assert.throws(() => amountToStroops("0"));
+  assert.throws(() => amountToStroops("-1"));
+  assert.throws(() => amountToStroops("1.00000001"));
+  assert.throws(() => amountToStroops("abc"));
+});
+
+test("exact claimable-balance lookup match rejects older identical balance", () => {
+  const want = { sender: B, recipient: A, amount: "5", unlockAt: 1_800_000_000, reclaimAt: 1_800_000_600 };
+  const record = (unlockAt, reclaimAt) => ({
+    id: "x",
+    asset: "native",
+    amount: "5.0000000",
+    sponsor: B,
+    claimants: [
+      {
+        destination: A,
+        predicate: {
+          and: [
+            { not: { abs_before_epoch: String(unlockAt) } },
+            { abs_before_epoch: String(reclaimAt) },
+          ],
+        },
+      },
+      { destination: B, predicate: { not: { abs_before_epoch: String(reclaimAt) } } },
+    ],
+  });
+  assert.equal(matchesLockedContribution(record(want.unlockAt, want.reclaimAt), want), true);
+  // Same amount + recipient but older window: not a match.
+  assert.equal(matchesLockedContribution(record(want.unlockAt - 86400, want.reclaimAt - 86400), want), false);
+  // Old-style recipient predicate without expiry: not a match.
+  const oldStyle = record(want.unlockAt, want.reclaimAt);
+  oldStyle.claimants[0].predicate = { not: { abs_before_epoch: String(want.unlockAt) } };
+  assert.equal(matchesLockedContribution(oldStyle, want), false);
+});

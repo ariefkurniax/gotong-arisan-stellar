@@ -1,0 +1,28 @@
+{
+  "network": "stellar-testnet",
+  "generatedAt": "2026-12-27T08:06:29.906Z",
+  "note": "Fresh proof after expiring-window predicate fix (commit 624550e) and organizer/validation/lookup hardening. Test XLM only, no real money. Ephemeral accounts.",
+  "organizer": "GA4UL4CQDGYJMQKZR2GY5FP6A6Z4KCK7C632XXU46XP6GFTYORSTDYJ5",
+  "sender": "GD5LCYALEGFGYBXETGV2OFF43OG56M4CCQNETANI3RGIVF3B7C23NZIF",
+  "recipient": "GDA22KZXEIVZKDVX5YSGOPVVD37X2774HJOQVVPK4TKPYWWNDAZIWHS5",
+  "claimInWindow": {
+    "unlockAt": 1798358716,
+    "reclaimAt": 1798359286,
+    "amount": "2",
+    "lockTx": "ea1621980ee888f9845227a59ab8dc89f8dc4c874e1a0778d44966e20c521956",
+    "balanceId": "00000000de54dcb065b4d3e804ba3728c8c87c562c0672d29509fb928b14a3e7aa17d0be",
+    "earlyClaimRejected": true,
+    "earlyClaimCodes": "op_cannot_claim",
+    "claimTx": "74266338a6b055495b96318a5f871b454db165ba3e13078bf4107b552a1f2a31"
+  },
+  "expiryAndReclaim": {
+    "unlockAt": 1798358716,
+    "reclaimAt": 1798358776,
+    "amount": "3",
+    "lockTx": "d807ea7aa0a57cf2acf7f8f6f67c1bc6636c4de750732a0d7ded8881a1f080cf",
+    "balanceId": "000000007f8e59e2d422fb63e75483c0cb4550975efa2f51bdb267fa2a7051e731fed4fa",
+    "recipientClaimAfterReclaimRejected": true,
+    "recipientClaimAfterReclaimCodes": "op_cannot_claim",
+    "senderReclaimTx": "c66df094dee3fa1425d2597be25d73fa56765b5ae3daf24287b1733ce79ceb33"
+  }
+}

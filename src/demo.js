@@ -88,6 +88,7 @@ async function main() {
       amount: CONTRIBUTION,
       unlockAt,
       reclaimAt,
+      organizer: organizer.publicKey(),
     });
     contributions.push({ from: sender.publicKey(), ...c });
     console.log(`  tx ${c.hash}\n  claimable balance ${c.balanceId}`);

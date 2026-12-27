@@ -50,7 +50,7 @@ async function expectRejected(label, fn) {
   }
 }
 
-async function runRound({ members, memberIds, round }) {
+async function runRound({ members, memberIds, round, organizer }) {
   const recipientId = recipientForRound(memberIds, round);
   const recipient = members.find((m) => m.publicKey() === recipientId);
   const contributors = contributorsForRound(memberIds, round).map((id) =>
@@ -67,6 +67,7 @@ async function runRound({ members, memberIds, round }) {
       amount: CONTRIBUTION,
       unlockAt,
       reclaimAt,
+      organizer: organizer.publicKey(),
     });
     contributions.push({ from: sender.publicKey(), ...c });
     console.log(`  locked ${CONTRIBUTION} XLM from ${sender.publicKey().slice(0, 8)}... tx ${c.hash}`);
@@ -127,8 +128,8 @@ async function main() {
   });
   console.log(`Group registered tx ${group.hash}`);
 
-  const round1 = await runRound({ members, memberIds, round: 1 });
-  const round2 = await runRound({ members, memberIds, round: 2 });
+  const round1 = await runRound({ members, memberIds, round: 1, organizer });
+  const round2 = await runRound({ members, memberIds, round: 2, organizer });
   if (round1.recipient === round2.recipient) {
     throw new Error("rotation did not shift recipient");
   }
@@ -146,6 +147,7 @@ async function main() {
     amount: RECLAIM_AMOUNT,
     unlockAt,
     reclaimAt,
+    organizer: organizer.publicKey(),
   });
   console.log(`  locked ${RECLAIM_AMOUNT} XLM tx ${locked.hash}\n  claimable balance ${locked.balanceId}`);
   // Signal for an optional UI screenshot while the balance is still locked.

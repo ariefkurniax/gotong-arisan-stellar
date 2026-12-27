@@ -61,11 +61,11 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   still cannot touch anyone's contribution; as a member they contribute,
   receive the pot in their own round, and reclaim their own unclaimed
   contribution exactly like any other member — no extra power over other
-  members' money. Honest implementation note: this separation holds by
-  construction in the demo flow (the organizer account is separate from the
-  member accounts); the predicate builder does not yet take an organizer
-  argument to enforce it in code, so a production version must add that
-  check (see "Honest limitations").
+  members' money. This separation is enforced in code: the predicate
+  builder takes the organizer address and rejects any contribution where
+  the organizer would be the recipient or the sender in the
+  pure-organizer flow, and validates addresses, timestamps, and amount
+  (unit-tested, including claim-window boundary times).
 - **A member who does not pay.** Gotong cannot force anyone to contribute —
   no protocol can pull money a member never locked. What it changes is
   visibility: the pot is only the contributions actually locked on-chain,
@@ -218,11 +218,23 @@ no real money):
    2 test XLM was locked for a recipient who never claimed; an early reclaim by
    the sender was rejected, and after the reclaim deadline the sender
    successfully took their own contribution back.
+6. **The recipient window really expires (fresh proof, 27 Dec 2026).**
+   After the expiring-window predicate fix, a new testnet run
+   (`npm run proof`, evidence in
+   [`evidence-2026-12-27.json`](evidence-2026-12-27.json)) locked
+   2 test XLM and 3 test XLM with a pure organizer who is never a
+   claimant: an early claim was rejected (`op_cannot_claim`), the
+   recipient claimed inside the window, then on the second balance the
+   recipient's claim at/after `reclaimAt` was rejected by the network
+   (window expired — no first-claim-wins race) and the sender reclaimed
+   successfully.
 
 **Exact checkable figures** (re-verified 27 Dec 2026):
 
-- Unit tests: `npm test` passes **6/6** (rotation logic + claim
-  predicates, no network).
+- Unit tests: `npm test` passes **9/9** (rotation logic, claim
+  predicates incl. boundary times unlockAt-1/unlockAt/reclaimAt-1/
+  reclaimAt/reclaimAt+1, organizer enforcement, exact balance-lookup
+  matching; no network).
 - Recorded demo transactions: **16 recorded testnet transactions** in
   [`demo-state.json`](demo-state.json) — 5 from the first demo run
   (20 Dec 2026: group registration, 2 contributions locked, 2 claims) and
@@ -262,6 +274,10 @@ Judge quick verification — every transaction above, clickable:
 | Round 2 — recipient shifted to member 2: pot claimed after unlock | [`157144f3…4a91`](https://stellar.expert/explorer/testnet/tx/157144f3f3d3e26befdaf17d9039a6883e67fd4999e9a1dc016974aebe164a91) + [`ac47f919…6405`](https://stellar.expert/explorer/testnet/tx/ac47f919f8d89a12aff7a560b6b851005deb53a340ed872ed9931ff49a8a6405) |
 | Sender reclaim: contribution locked (recipient never claims) | [`08a47be8…41b5`](https://stellar.expert/explorer/testnet/tx/08a47be8e0c78a01bfc1eb9e9917a786dad551010ec36f43edb6256a975f41b5) |
 | Sender reclaim: reclaimed after `reclaimAt` | [`2bea1e69…a4d`](https://stellar.expert/explorer/testnet/tx/2bea1e6975365e6ab44f2587d19012c70fea240bc8cce95016bc01d4b4529a4d) |
+| Fresh proof 27 Dec 2026 — A locked (2 test XLM) | [`ea162198…1956`](https://stellar.expert/explorer/testnet/tx/ea1621980ee888f9845227a59ab8dc89f8dc4c874e1a0778d44966e20c521956) |
+| Fresh proof 27 Dec 2026 — A claimed inside window | [`74266338…2a31`](https://stellar.expert/explorer/testnet/tx/74266338a6b055495b96318a5f871b454db165ba3e13078bf4107b552a1f2a31) |
+| Fresh proof 27 Dec 2026 — B locked (3 test XLM), recipient claim after `reclaimAt` rejected | [`d807ea7a…80cf`](https://stellar.expert/explorer/testnet/tx/d807ea7aa0a57cf2acf7f8f6f67c1bc6636c4de750732a0d7ded8881a1f080cf) |
+| Fresh proof 27 Dec 2026 — B sender reclaim after `reclaimAt` | [`c66df094…b33`](https://stellar.expert/explorer/testnet/tx/c66df094dee3fa1425d2597be25d73fa56765b5ae3daf24287b1733ce79ceb33) |
 | Live locked example (24 Dec 2026, still locked) | [`7733a683…fa8`](https://stellar.expert/explorer/testnet/tx/7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8) |
 
 ## How it works
@@ -297,13 +313,11 @@ Round r:  recipient = members[(r-1) % n]
   they need no custodian, cost almost nothing, and are enforced by the network
   itself. A Soroban contract is the roadmap for automatic round scheduling and
   reputation scoring.
-- **Demo-grade edges, known and not hidden.** "Organizer is not a claimant"
-  holds by construction in the demo flow; the predicate builder does not yet
-  take an organizer argument to enforce it. Contribution lookup after submit
-  matches sponsor + amount + recipient, which could pick an older identical
-  balance. Member secrets in the demo are ephemeral, so a crashed demo run
-  can strand its testnet balances. These are testnet-demo limits to fix
-  before any real-money use, not properties claimed as solved.
+- **Demo-grade edges, known and not hidden.** Member secrets in the demo
+  are ephemeral, so a crashed demo run can strand its testnet balances.
+  The group configuration recorded on-chain is a hash commitment, not a
+  full member list. These are testnet-demo limits to fix before any
+  real-money use, not properties claimed as solved.
 
 ## Roadmap
 
@@ -312,6 +326,16 @@ Round r:  recipient = members[(r-1) % n]
 2. USDC (mainnet) contributions + rupiah on/off-ramp guidance.
 3. Soroban contract for round scheduling, late flags, and reputation.
 4. WhatsApp-friendly notifications (where arisan groups actually live).
+
+## Disclosure
+
+AI assistance was used for research, coding, documentation, and quality
+control in building Gotong. The human lead, Arief Kurnia, is responsible
+for the project, reviews the work, and submits it. This repository was
+created on 20 Dec 2026, during the Stellar Hacks: Full Orbit submission
+period, and the work in it was done in that period. Gotong is a testnet
+demo with test XLM and no real money; it has no traction and no mainnet
+users, and none is claimed.
 
 ## License
 

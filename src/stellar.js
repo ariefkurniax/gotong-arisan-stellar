@@ -8,7 +8,11 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
-import { lockedContributionClaimants } from "./predicates.js";
+import {
+  amountToStroops,
+  lockedContributionClaimants,
+  matchesLockedContribution,
+} from "./predicates.js";
 
 export const HORIZON_URL =
   process.env.STELLAR_HORIZON_URL ?? "https://horizon-testnet.stellar.org";
@@ -106,12 +110,21 @@ export async function registerGroup(organizer, { name, members, contribution }) 
  * until `unlockAt`, claimable only by the round recipient (or back by
  * the sender after `reclaimAt`). Returns tx hash + claimable balance id.
  */
-export async function contribute({ sender, recipient, amount, unlockAt, reclaimAt }) {
+export async function contribute({
+  sender,
+  recipient,
+  amount,
+  unlockAt,
+  reclaimAt,
+  organizer,
+}) {
+  amountToStroops(amount); // positive, <=7dp; throws otherwise
   const claimants = lockedContributionClaimants({
     recipient,
     sender: sender.publicKey(),
     unlockAt,
     reclaimAt,
+    organizer,
   });
   const result = await submit(sender, [
     Operation.createClaimableBalance({
@@ -120,18 +133,26 @@ export async function contribute({ sender, recipient, amount, unlockAt, reclaimA
       claimants,
     }),
   ]);
+  // Exact-match lookup: sponsor + native asset + amount in stroops +
+  // both claimants with their exact time predicates, searched over the
+  // sponsor's 200 most recent balances. Matching only amount+recipient
+  // over the last 10 could pick an older identical balance.
   const balances = await withRetry(() =>
     server
       .claimableBalances()
       .sponsor(sender.publicKey())
-      .limit(10)
+      .limit(200)
       .order("desc")
       .call(),
   );
-  const created = balances.records.find(
-    (r) =>
-      Number(r.amount) === Number(amount) &&
-      r.claimants.some((c) => c.destination === recipient),
+  const created = balances.records.find((r) =>
+    matchesLockedContribution(r, {
+      sender: sender.publicKey(),
+      recipient,
+      amount,
+      unlockAt,
+      reclaimAt,
+    }),
   );
   if (!created) throw new Error("claimable balance not found after creation");
   return { hash: result.hash, balanceId: created.id };
