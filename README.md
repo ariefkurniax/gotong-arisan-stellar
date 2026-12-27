@@ -2,6 +2,16 @@
 
 **Rotating savings (arisan / ROSCA) on Stellar where the organizer never holds the money.**
 
+> **60-second summary:** in a normal arisan the treasurer holds the pot, so
+> members must trust the treasurer not to disappear and the notebook to be
+> honest. In Gotong each contribution is locked on Stellar only for that
+> round's recipient, claimable only inside its time window
+> (`unlockAt <= t < reclaimAt`); after that window only the sender can
+> reclaim. The organizer is not a claimant on anyone's contribution, so the
+> organizer cannot touch the pot. This is a working **testnet** demo with
+> test XLM, no real money. Honest limit: Gotong cannot force a member to
+> keep contributing in later rounds.
+
 ![Gotong demo proof: contribute, time lock, claim/reclaim — verified on Stellar testnet](docs/demo-proof.png)
 
 Arisan is how millions of Indonesians save together: a group contributes a fixed
@@ -15,9 +25,17 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
 **claimable balances with time predicates**:
 
 - Each contribution is locked as a claimable balance payable **only** to that
-  round's recipient, and **only at/after the round's unlock time**
-  (`NOT(before unlockAt)` predicate).
-- If the recipient never claims, the sender can reclaim after a later deadline.
+  round's recipient, and **only inside the claim window**
+  `unlockAt <= t < reclaimAt`
+  (`NOT(before unlockAt) AND before reclaimAt` predicate). The recipient
+  window expires at `reclaimAt`, so the recipient and the sender are never
+  eligible at the same moment.
+- If the recipient never claims inside that window, only the sender can
+  reclaim from `reclaimAt` on. (Balances created before this expiry was
+  added — the recorded demo runs and the live locked example below — carry
+  the older recipient predicate without expiry; on those specific balances
+  recipient and sender would both be eligible after `reclaimAt` and whoever
+  claimed first would win. New contributions use the expiring window.)
 - The organizer is **not a claimant on any contribution** — cryptographically,
   they cannot touch the pot.
 - The group configuration (name, member-set hash, rotation-order hash,
@@ -71,12 +89,19 @@ with users.
 ## Read-only member UI
 
 [`ui/index.html`](ui/index.html) is a single static page (no build step, no
-keys, no signing) that reads Horizon testnet: paste a round recipient's
-address to see the claimable balances still locked for them — total pot,
-sender of each contribution, and the unlock/reclaim times in plain language.
-Members can verify who has paid and when the pot unlocks without trusting the
-organizer's notebook. Open the file in a browser, or serve the folder with
-any static file server.
+keys, no signing) that reads Horizon testnet: paste an address to see the
+claimable balances still active for it. Totals are shown per asset and per
+role — pot as round recipient separately from amounts the same address sent
+and could reclaim as sender, so a sender checking their own address never
+sees reclaimable contributions mislabelled as a recipient pot. Each balance
+shows its status against the current time (locked / claimable now / expired
+for the recipient, sender reclaim next), the sender, and the claim window in
+plain language with WIB (Asia/Jakarta) dates. The page follows Horizon
+pagination (50 per page, up to 10 pages) and warns explicitly if results
+were truncated instead of silently stopping at 50. Members can verify who
+has paid and when the pot unlocks without trusting the organizer's
+notebook. Open the file in a browser, or serve the folder with any static
+file server.
 
 **Live locked example (testnet, created 24 Dec 2026):** one 5 XLM
 contribution is locked right now for recipient
@@ -173,9 +198,9 @@ Judge quick verification — every transaction above, clickable:
 ```
 Round r:  recipient = members[(r-1) % n]
           every other member ──createClaimableBalance──▶ locked balance
-                                   claimants: [recipient after unlockAt,
-                                               sender    after reclaimAt]
-          recipient ──claimClaimableBalance (after unlockAt)──▶ pot
+                                   claimants: [recipient unlockAt <= t < reclaimAt,
+                                               sender    t >= reclaimAt]
+          recipient ──claimClaimableBalance (inside the window)──▶ pot
 ```
 
 - `src/rotation.js` — pure rotation/pot logic, unit-tested.
@@ -201,6 +226,13 @@ Round r:  recipient = members[(r-1) % n]
   they need no custodian, cost almost nothing, and are enforced by the network
   itself. A Soroban contract is the roadmap for automatic round scheduling and
   reputation scoring.
+- **Demo-grade edges, known and not hidden.** "Organizer is not a claimant"
+  holds by construction in the demo flow; the predicate builder does not yet
+  take an organizer argument to enforce it. Contribution lookup after submit
+  matches sponsor + amount + recipient, which could pick an older identical
+  balance. Member secrets in the demo are ephemeral, so a crashed demo run
+  can strand its testnet balances. These are testnet-demo limits to fix
+  before any real-money use, not properties claimed as solved.
 
 ## Roadmap
 

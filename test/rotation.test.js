@@ -38,7 +38,7 @@ test("invalid groups and rounds are rejected", () => {
   assert.throws(() => potForRound(members, "0"));
 });
 
-test("locked contribution claimants: recipient after unlock, sender reclaim later, nobody else", () => {
+test("locked contribution claimants: recipient window expires at reclaimAt, sender reclaim after, nobody else", () => {
   const claimants = lockedContributionClaimants({
     recipient: A,
     sender: B,
@@ -48,13 +48,22 @@ test("locked contribution claimants: recipient after unlock, sender reclaim late
   assert.equal(claimants.length, 2);
   assert.equal(claimants[0].destination, A);
   assert.equal(claimants[1].destination, B);
-  // Both predicates are NOT(before t): claimable only at/after t.
-  assert.equal(claimants[0].predicate.type, "claimPredicateNot");
+  // Recipient: NOT(before unlockAt) AND (before reclaimAt), so the
+  // recipient window is [unlockAt, reclaimAt) and cannot race the
+  // sender's reclaim after reclaimAt.
+  assert.equal(claimants[0].predicate.type, "claimPredicateAnd");
+  const [fromUnlock, untilReclaim] = claimants[0].predicate.andPredicates;
+  assert.equal(fromUnlock.type, "claimPredicateNot");
+  assert.equal(fromUnlock.notPredicate.type, "claimPredicateBeforeAbsoluteTime");
+  assert.equal(fromUnlock.notPredicate.absBefore, 1800000000n);
+  assert.equal(untilReclaim.type, "claimPredicateBeforeAbsoluteTime");
+  assert.equal(untilReclaim.absBefore, 1800604800n);
+  // Sender: NOT(before reclaimAt), claimable only at/after reclaimAt.
+  assert.equal(claimants[1].predicate.type, "claimPredicateNot");
   assert.equal(
-    claimants[0].predicate.notPredicate.type,
+    claimants[1].predicate.notPredicate.type,
     "claimPredicateBeforeAbsoluteTime",
   );
-  assert.equal(claimants[0].predicate.notPredicate.absBefore, 1800000000n);
   assert.equal(claimants[1].predicate.notPredicate.absBefore, 1800604800n);
 });
 
