@@ -14,6 +14,12 @@
 
 ![Gotong demo proof: contribute, time lock, claim/reclaim — verified on Stellar testnet](docs/demo-proof.png)
 
+**Check it yourself:** open the read-only member page
+[`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html)
+(no hosted demo site yet — download/open that single file in a browser, or
+serve this folder with any static file server, e.g. `npx serve .`, then open
+`ui/index.html`; it reads Stellar testnet only, no keys, no signing).
+
 Arisan is how millions of Indonesians save together: a group contributes a fixed
 amount every round, and each round one member takes the whole pot, rotating until
 everyone has received once. The same pattern exists worldwide — tandas, tontine,
@@ -42,6 +48,33 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   contribution) is recorded on-chain in the organizer's account data entries.
 - Every contribution and claim is a public Stellar transaction. The ledger is
   the group ledger book; any member can verify the whole history in an explorer.
+
+## Roles: organizer, organizer-as-member, and a member who does not pay
+
+- **Pure organizer.** The organizer registers the group configuration
+  on-chain and coordinates rounds, but is **never a claimant** on any
+  member's contribution and cannot touch the pot. Only two addresses can
+  ever claim a locked contribution: that round's recipient inside the claim
+  window, and the sender reclaiming after `reclaimAt`.
+- **Organizer who is also a member.** In many real arisan the organizer also
+  joins as a member. Then the same person wears two hats: as organizer they
+  still cannot touch anyone's contribution; as a member they contribute,
+  receive the pot in their own round, and reclaim their own unclaimed
+  contribution exactly like any other member — no extra power over other
+  members' money. Honest implementation note: this separation holds by
+  construction in the demo flow (the organizer account is separate from the
+  member accounts); the predicate builder does not yet take an organizer
+  argument to enforce it in code, so a production version must add that
+  check (see "Honest limitations").
+- **A member who does not pay.** Gotong cannot force anyone to contribute —
+  no protocol can pull money a member never locked. What it changes is
+  visibility: the pot is only the contributions actually locked on-chain,
+  so a missing contribution is publicly visible as the absence of that
+  member's lock transaction, instead of a notebook entry the treasurer
+  could edit. The round recipient claims what was really locked; members
+  who did lock can reclaim after `reclaimAt` if the recipient never claims.
+  Social enforcement (the group seeing exactly who paid) replaces blind
+  trust, but default risk itself is not solved by cryptography.
 
 ## Who it is for
 
@@ -103,7 +136,7 @@ has paid and when the pot unlocks without trusting the organizer's
 notebook. Open the file in a browser, or serve the folder with any static
 file server.
 
-**Live locked example (testnet, created 24 Dec 2026):** one 5 XLM
+**Live locked example (testnet, created 24 Dec 2026):** one 5 test XLM (testnet, no real money)
 contribution is locked right now for recipient
 `GB2ERLVZXIH7YZTK2LXSDRVJF5IXAAZSIEHNBBIJLYIAGXZPLVIBNZGM` — claimable by
 that recipient only from 23 Jan 2027 09:00 WIB, reclaimable by the sender
@@ -127,7 +160,7 @@ That one command runs the full flow on **Stellar testnet**:
 
 1. Creates an organizer + 3 member accounts, funded free via Friendbot.
 2. Registers the group on-chain (`manageData`).
-3. Round 1: the two non-recipient members lock 5 XLM each as claimable
+3. Round 1: the two non-recipient members lock 5 test XLM each (testnet, no real money) as claimable
    balances payable only to the round-1 recipient after the unlock time.
 4. Attempts an early claim — the network rejects it (the lock is real).
 5. Waits for the unlock time, the recipient claims both contributions, and
@@ -164,6 +197,44 @@ npm test
 
 ## Verified on Stellar testnet
 
+**What was proven, in plain language** (all amounts are testnet/test XLM,
+no real money):
+
+1. **Money locked for one named person only.** In round 1, the two members
+   who were not receiving locked 5 test XLM each, payable only to that
+   round's recipient. The organizer was not able to claim any of it.
+2. **Taking it early failed.** The recipient tried to claim before the
+   unlock time and the Stellar network itself rejected the claim
+   (`op_cannot_claim`) — the lock is enforced by the network, not by an
+   app rule or a treasurer's promise.
+3. **Claiming after unlock worked.** After the unlock time the recipient
+   claimed both locked contributions and their balance rose by the pot
+   (minus tiny testnet fees).
+4. **The turn really rotates.** In round 2 a different member was the
+   recipient, the round-1 recipient contributed like everyone else, an
+   early claim was rejected again, and the new recipient claimed after
+   unlock.
+5. **Unclaimed money returns to the sender.** One contribution of
+   2 test XLM was locked for a recipient who never claimed; an early reclaim by
+   the sender was rejected, and after the reclaim deadline the sender
+   successfully took their own contribution back.
+
+**Exact checkable figures** (re-verified 27 Dec 2026):
+
+- Unit tests: `npm test` passes **6/6** (rotation logic + claim
+  predicates, no network).
+- Recorded demo transactions: **16 recorded testnet transactions** in
+  [`demo-state.json`](demo-state.json) — 5 from the first demo run
+  (20 Dec 2026: group registration, 2 contributions locked, 2 claims) and
+  11 from the extended demo (21 Dec 2026: group registration, round 1
+  lock/claim, round 2 lock/claim, sender-reclaim lock/reclaim). The
+  rejected early-claim/early-reclaim attempts are recorded as flags in the
+  same file; rejected transactions do not produce a successful hash.
+- Live locked example (separate from the 16 above): **5 test XLM** locked
+  24 Dec 2026, claimable by the recipient only from **23 Jan 2027
+  09:00 WIB**, reclaimable by the sender only from **30 Jan 2027** if
+  never claimed (details in "Read-only member UI" above).
+
 Recorded runs are committed in [`demo-state.json`](demo-state.json). Every
 hash can be checked on
 [stellar.expert testnet explorer](https://stellar.expert/explorer/testnet).
@@ -172,13 +243,13 @@ Extended demo run (21 Dec 2026, testnet XLM, no real money): group
 registration `345d6438…b4d8b`; round 1 recipient member 1, locked
 `b98d822d…737a` + `ba2cde09…2a76`, early claim rejected
 (`op_cannot_claim`), claimed `f23f515d…0715` + `c2cee84f…a1d6`, balance
-10000 → 10009.99997 XLM. Round 2 recipient shifted to member 2, locked
+10000 → 10009.99997 test XLM. Round 2 recipient shifted to member 2, locked
 `c1212779…5a9a` (from the round-1 recipient) + `5a562a53…2036`, early
 claim rejected (`op_cannot_claim`), claimed `157144f3…4a91` +
-`ac47f919…6405`, balance 9994.99999 → 10004.99996 XLM. Sender reclaim:
-2 XLM locked `08a47be8…41b5` for a recipient who never claimed, early
+`ac47f919…6405`, balance 9994.99999 → 10004.99996 test XLM. Sender reclaim:
+2 test XLM locked `08a47be8…41b5` for a recipient who never claimed, early
 reclaim rejected (`op_cannot_claim`), sender reclaimed after `reclaimAt`
-in `2bea1e69…a4d`, balance 10002.99995 → 10004.99993 XLM.
+in `2bea1e69…a4d`, balance 10002.99995 → 10004.99993 test XLM.
 
 Judge quick verification — every transaction above, clickable:
 
