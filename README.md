@@ -14,11 +14,11 @@
 
 ![Gotong demo proof: contribute, time lock, claim/reclaim — verified on Stellar testnet](docs/demo-proof.png)
 
-**Check it yourself:** open the read-only member page
-[`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html)
-(no hosted demo site yet — download/open that single file in a browser, or
-serve this folder with any static file server, e.g. `npx serve .`, then open
-`ui/index.html`; it reads Stellar testnet only, no keys, no signing).
+**Check it yourself — hosted demo (testnet, no real money):**
+[https://ariefkurniax.github.io/gotong-arisan-stellar/ui/](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/)
+— the read-only member page, live on GitHub Pages. It reads Stellar
+**testnet only** (test XLM, no real money), no keys, no signing. Source:
+[`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html).
 
 Arisan is how millions of Indonesians save together: a group contributes a fixed
 amount every round, and each round one member takes the whole pot, rotating until
