@@ -19,6 +19,11 @@
 — the read-only member page, live on GitHub Pages. It reads Stellar
 **testnet only** (test XLM, no real money), no keys, no signing. Source:
 [`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html).
+**Language note:** the UI labels are in Indonesian (the members' language);
+in English they read: *Cek Arisan* = "check the arisan", *Alamat yang
+dicek* = "address to check", *Cek di Horizon testnet* = "check on Horizon
+testnet", *Lihat contoh live terkunci* = "view the live locked example",
+*terkunci* = "locked", *Pengirim/sponsor* = "sender/sponsor".
 
 Arisan is how millions of Indonesians save together: a group contributes a fixed
 amount every round, and each round one member takes the whole pot, rotating until
@@ -65,7 +70,11 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   builder takes the organizer address and rejects any contribution where
   the organizer would be the recipient or the sender in the
   pure-organizer flow, and validates addresses, timestamps, and amount
-  (unit-tested, including claim-window boundary times).
+  (unit-tested, including claim-window boundary times). **Explicitly: an
+  organizer who is also a member can receive the pot in their own round
+  and reclaim their own unclaimed contribution, but has no claim on any
+  other member's contribution — the organizer role itself never adds a
+  claimant.**
 - **A member who does not pay.** Gotong cannot force anyone to contribute —
   no protocol can pull money a member never locked. What it changes is
   visibility: the pot is only the contributions actually locked on-chain,
@@ -134,9 +143,26 @@ pagination (50 per page, up to 10 pages) and warns explicitly if results
 were truncated instead of silently stopping at 50. Members can verify who
 has paid and when the pot unlocks without trusting the organizer's
 notebook. Open the file in a browser, or serve the folder with any static
-file server.
+file server. While a lookup is loading both buttons are disabled, a
+request token makes only the latest lookup render (a slow earlier response
+can never overwrite a newer one), and totals/counts are kept per asset
+and per role so mixed assets are never added or counted together.
+**UI limitation, honestly:** the page depends on Horizon testnet being
+reachable from the visitor's browser; if Horizon is down, slow, or the
+browser is offline, the page shows a "Gagal memuat" (failed to load)
+message and no totals — in that case verify directly via the Horizon /
+explorer links in the claim → evidence table below. It is a read-only
+verification page, not a wallet: it cannot claim, reclaim, or sign
+anything.
 
-**Live locked example (testnet, created 24 Dec 2026):** one 5 test XLM (testnet, no real money)
+**Live locked example (testnet, created 24 Dec 2026) — legacy predicate:**
+this balance was created before the expiring recipient window was added, so
+its recipient predicate has **no expiry**: from 30 Jan 2027 both the
+recipient and the sender would be eligible and whoever claimed first would
+win. It is kept as a live, checkable example and labelled legacy honestly;
+every new contribution (including the 27 Dec 2026 proof below) uses the
+expiring window `unlockAt <= t < reclaimAt`, where that race cannot happen.
+One 5 test XLM (testnet, no real money)
 contribution is locked right now for recipient
 `GB2ERLVZXIH7YZTK2LXSDRVJF5IXAAZSIEHNBBIJLYIAGXZPLVIBNZGM` — claimable by
 that recipient only from 23 Jan 2027 09:00 WIB, reclaimable by the sender
@@ -151,8 +177,45 @@ Nobody else — in particular no organizer — is a claimant.
 Requirements: Node.js ≥ 20 and internet access (Stellar testnet + Friendbot).
 No real money, no API keys, no secrets needed.
 
+### Judge quickstart (copy-paste, ~3 minutes total)
+
 ```bash
-npm install
+git clone https://github.com/ariefkurniax/gotong-arisan-stellar.git
+cd gotong-arisan-stellar
+npm ci
+npm test
+npm run proof
+```
+
+- `npm ci` installs the exact locked dependencies (seconds to ~1 minute).
+- `npm test` runs the 9 unit tests, no network, ~2 seconds. **Expected
+  success output:** `tests 9`, `pass 9`, `fail 0`.
+- `npm run proof` runs the fresh expiring-window proof on Stellar
+  **testnet** with ephemeral Friendbot-funded accounts. It waits for real
+  time locks (unlock after ~30 s, reclaim window after ~90 s), so expect
+  **~2 minutes** end to end. **Expected success output** includes, in
+  order: `A early claim (before unlockAt): rejected (op_cannot_claim)`,
+  `A recipient claim inside window: succeeded tx …`,
+  `B recipient claim at/after reclaimAt (window expired): rejected
+  (op_cannot_claim)`, `B sender reclaim at/after reclaimAt: succeeded
+  tx …`, and finally **`PROOF PASS`**.
+- **Dirty working tree after a run is normal:** `npm run proof` rewrites
+  `evidence-2026-12-27.json` and `npm run demo` / `npm run demo:extended`
+  rewrite `demo-state.json` with your run's public keys and tx hashes
+  (never secrets). Seeing those files as modified in `git status` is
+  expected — discard them with
+  `git checkout -- demo-state.json evidence-2026-12-27.json` if you want
+  the committed evidence back.
+- **Optional secret is testnet-only:** no secret is needed at all. If you
+  set the optional `GOTONG_ORGANIZER_SECRET` (see below), it must be a
+  **Stellar testnet** secret — never put a mainnet secret in this demo.
+- The member UI ([hosted demo](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/))
+  is in Indonesian with English glosses noted at the top of this README;
+  it is read-only, testnet-only, and needs no keys or signing.
+
+### Full demo
+
+```bash
 npm run demo
 ```
 
@@ -192,7 +255,7 @@ npm test
 |---|---|---|
 | `GOTONG_CONTRIBUTION_XLM` | `5` | Contribution per member per round (testnet XLM) |
 | `GOTONG_UNLOCK_SECONDS` | `75` | Seconds until the round pot unlocks in the demo |
-| `GOTONG_ORGANIZER_SECRET` | *(ephemeral)* | Testnet organizer secret key, if you want a persistent organizer account |
+| `GOTONG_ORGANIZER_SECRET` | *(ephemeral)* | Optional **testnet-only** organizer secret key for a persistent organizer account — never a mainnet secret |
 | `STELLAR_HORIZON_URL` | `https://horizon-testnet.stellar.org` | Horizon endpoint |
 
 ## Verified on Stellar testnet
@@ -263,6 +326,23 @@ claim rejected (`op_cannot_claim`), claimed `157144f3…4a91` +
 reclaim rejected (`op_cannot_claim`), sender reclaimed after `reclaimAt`
 in `2bea1e69…a4d`, balance 10002.99995 → 10004.99993 test XLM.
 
+### Claim → evidence (click to verify)
+
+Every main claim, linked to its evidence. Rejected attempts produce no
+successful transaction hash, so those rows link the recorded rejection
+flag in the evidence file plus the lock transaction it was attempted
+against.
+
+| Claim | Evidence |
+|---|---|
+| Early claim (before `unlockAt`) is rejected by the network (`op_cannot_claim`) | [`evidence-2026-12-27.json` → `earlyClaimRejected: true`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/evidence-2026-12-27.json) · lock tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/ea1621980ee888f9845227a59ab8dc89f8dc4c874e1a0778d44966e20c521956) |
+| Recipient claims inside the window (`unlockAt <= t < reclaimAt`) | Claim tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/74266338a6b055495b96318a5f871b454db165ba3e13078bf4107b552a1f2a31) · [explorer](https://stellar.expert/explorer/testnet/tx/74266338a6b055495b96318a5f871b454db165ba3e13078bf4107b552a1f2a31) |
+| Recipient claim at/after `reclaimAt` is rejected (window expired, no first-claim-wins race) | [`evidence-2026-12-27.json` → `recipientClaimAfterReclaimRejected: true`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/evidence-2026-12-27.json) · lock tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/d807ea7aa0a57cf2acf7f8f6f67c1bc6636c4de750732a0d7ded8881a1f080cf) |
+| Sender reclaims after `reclaimAt` when the recipient never claims | Reclaim tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/c66df094dee3fa1425d2597be25d73fa56765b5ae3daf24287b1733ce79ceb33) · earlier extended-demo reclaim [explorer](https://stellar.expert/explorer/testnet/tx/2bea1e6975365e6ab44f2587d19012c70fea240bc8cce95016bc01d4b4529a4d) |
+| A pure organizer is never a claimant and cannot touch the pot | Proof organizer account [`GA4UL4CQ…STDYJ5` on Horizon testnet](https://horizon-testnet.stellar.org/accounts/GA4UL4CQDGYJMQKZR2GY5FP6A6Z4KCK7C632XXU46XP6GFTYORSTDYJ5) (compare its address against the claimants in [`evidence-2026-12-27.json`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/evidence-2026-12-27.json)) · predicate code [`src/predicates.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/src/predicates.js) |
+| Unit tests pass 9/9 (rotation, predicates incl. boundaries, organizer enforcement) | Test source [`test/rotation.test.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/test/rotation.test.js) — run `npm test`, expect `pass 9`, `fail 0` |
+| Live locked example: 5 test XLM still locked (legacy predicate, see label above) | [Hosted UI on GitHub Pages](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/) · [claimable balance on the testnet explorer](https://stellar.expert/explorer/testnet/claimable-balance/000000003bbf329bffd800bcfd00fa07aeb28014db1a2ecb5d6812beff4f4e91df35778b) · lock tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8) |
+
 Judge quick verification — every transaction above, clickable:
 
 | Step | Testnet transaction |
@@ -327,7 +407,12 @@ Round r:  recipient = members[(r-1) % n]
 3. Soroban contract for round scheduling, late flags, and reputation.
 4. WhatsApp-friendly notifications (where arisan groups actually live).
 
-## Disclosure
+## Team roles and disclosure
+
+| Role | Who |
+|---|---|
+| Human lead — direction, decisions, review, submission, responsibility for the project | **Arief Kurnia** |
+| AI assistance — research, coding, documentation, and quality control, disclosed here and used under the human lead's direction | AI assistant(s) |
 
 AI assistance was used for research, coding, documentation, and quality
 control in building Gotong. The human lead, Arief Kurnia, is responsible
@@ -335,7 +420,26 @@ for the project, reviews the work, and submits it. This repository was
 created on 20 Dec 2026, during the Stellar Hacks: Full Orbit submission
 period, and the work in it was done in that period. Gotong is a testnet
 demo with test XLM and no real money; it has no traction and no mainnet
-users, and none is claimed.
+users, and none is claimed. It does not claim to be the first ROSCA on
+Stellar (see "How Gotong differs from other Stellar ROSCAs"), and it
+cannot force a member to keep contributing in later rounds (see "Honest
+limitations").
+
+### Third-party dependencies and licenses
+
+From [`package.json`](package.json) / [`package-lock.json`](package-lock.json):
+Gotong has exactly **one direct dependency** —
+
+| Dependency | Version (locked) | License |
+|---|---|---|
+| [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) | 17.5.0 | Apache-2.0 |
+
+There are no other direct dependencies. The 40 transitive packages the
+SDK pulls in are recorded with exact versions in `package-lock.json`;
+across all 41 locked packages the licenses are MIT (38 packages),
+Apache-2.0 (2 packages: `@stellar/stellar-sdk` and `@stellar/js-xdr`),
+and BSD-3-Clause (1 package: `smol-toml`). No other third-party code is vendored in this repository;
+the demo proof image in `docs/` was produced for this project.
 
 ## License
 

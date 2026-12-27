@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gotong — Cek Arisan (testnet)</title>
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{cursor:pointer}.card{border:1px solid #ccc;border-radius:12px;padding:14px;margin:12px 0;word-break:break-all}.muted{color:#555}.total{font-size:1.15em;font-weight:700}.badge{display:inline-block;border:1px solid #888;border-radius:999px;padding:1px 10px;font-size:.9em;font-weight:700}.warn{border:1px solid #b58900;border-radius:12px;padding:10px 14px}details{margin-top:8px}summary{cursor:pointer;color:#555}</style></head>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}.card{border:1px solid #ccc;border-radius:12px;padding:14px;margin:12px 0;word-break:break-all}.muted{color:#555}.total{font-size:1.15em;font-weight:700}.badge{display:inline-block;border:1px solid #888;border-radius:999px;padding:1px 10px;font-size:.9em;font-weight:700}.warn{border:1px solid #b58900;border-radius:12px;padding:10px 14px}details{margin-top:8px}summary{cursor:pointer;color:#555}</style></head>
 <body><h1>Gotong — Arisan Tanpa Bendahara</h1>
 <p><b>Ringkasan 60 detik:</b> di arisan biasa pot dipegang bendahara, jadi anggota harus percaya bendahara tidak membawa kabur uang dan catatannya benar. Di Gotong tiap iuran dikunci langsung di Stellar hanya untuk penerima giliran ronde itu, dan hanya bisa diklaim pada jendela waktunya. Pengurus bukan penerima klaim iuran siapa pun, jadi pengurus tidak bisa menyentuh pot. Batas jujurnya: Gotong tidak bisa memaksa anggota membayar iuran ronde berikutnya.</p>
 <p class="muted">Halaman baca-saja Stellar <b>testnet</b> (uang percobaan, bukan uang asli). Tempel alamat untuk melihat claimable balance yang masih aktif untuknya: peran alamat itu (penerima giliran atau pengirim yang bisa reclaim), statusnya sekarang, siapa pengirimnya, dan kapan jendela klaimnya. Tidak ada kunci, tidak ada tanda tangan. Semua tanggal ditampilkan dalam WIB (Asia/Jakarta).</p>
@@ -91,17 +91,21 @@ document.getElementById('example').onclick=()=>{
   document.getElementById('addr').value=EXAMPLE_RECIPIENT;
   document.getElementById('go').click();
 };
+let requestSeq=0; // token: only the latest request may render
 document.getElementById('go').onclick=async()=>{
+ const seq=++requestSeq;
  const a=document.getElementById('addr').value.trim();
  if(!/^G[A-Z2-7]{55}$/.test(a)){out.innerHTML='<p>Alamat tidak valid.</p>';return}
+ const goBtn=document.getElementById('go'), exBtn=document.getElementById('example');
+ goBtn.disabled=true; exBtn.disabled=true;
  out.textContent='Memuat dari Horizon testnet…';
  try{
   // Follow Horizon pagination instead of silently stopping at 50.
   let url='https://horizon-testnet.stellar.org/claimable_balances?claimant='+encodeURIComponent(a)+'&limit=50';
   const rows=[]; let pages=0;
   while(url&&pages<MAX_PAGES){
-    const r=await fetch(url); if(!r.ok)throw new Error('Horizon '+r.status);
-    const j=await r.json();
+    const r=await fetch(url); if(seq!==requestSeq)return; if(!r.ok)throw new Error('Horizon '+r.status);
+    const j=await r.json(); if(seq!==requestSeq)return;
     const records=(j._embedded&&j._embedded.records)||[];
     rows.push(...records); pages++;
     url=records.length&&j._links&&j._links.next?j._links.next.href:null;
@@ -109,24 +113,27 @@ document.getElementById('go').onclick=async()=>{
   const truncated=Boolean(url);
   if(!rows.length){out.innerHTML='<p>Tidak ada claimable balance aktif untuk alamat ini (sudah diklaim semua, atau belum ada iuran masuk).</p>';return}
   const now=Math.floor(Date.now()/1000);
-  // Separate totals per asset AND per role of the queried address.
-  const totals={recipient:new Map(),sender:new Map()};
-  const counts={recipient:0,sender:0};
+  // Separate totals AND counts per asset AND per role of the queried
+  // address, so a mixed-asset total never borrows another asset's count.
+  const totals={recipient:new Map(),sender:new Map()}; // asset -> {stroops,count}
   let nextChange=null;
   for(const b of rows){
     for(const c of (b.claimants||[])){
       if(c.destination!==a)continue;
       const role=roleOf(c,b);
-      counts[role]++;
       const stroops=toStroops(b.amount);
-      if(stroops!==null)totals[role].set(b.asset,(totals[role].get(b.asset)||0n)+stroops);
+      if(stroops!==null){
+        const t=totals[role].get(b.asset)||{stroops:0n,count:0};
+        t.stroops+=stroops; t.count++;
+        totals[role].set(b.asset,t);
+      }
       const w=windowOf(c.predicate);
       if(w)for(const t of [w.from,w.until])if(t!==null&&t>now&&(nextChange===null||t<nextChange))nextChange=t;
     }
   }
   const totalLines=[];
-  for(const [asset,v] of totals.recipient)totalLines.push('Total pot untuk alamat ini sebagai penerima giliran: '+fromStroops(v)+' '+assetLabel(asset)+' dari '+counts.recipient+' iuran');
-  for(const [asset,v] of totals.sender)totalLines.push('Total yang alamat ini kirim dan bisa reclaim sebagai pengirim: '+fromStroops(v)+' '+assetLabel(asset)+' dari '+counts.sender+' iuran (bukan pot penerima)');
+  for(const [asset,t] of totals.recipient)totalLines.push('Total pot untuk alamat ini sebagai penerima giliran: '+fromStroops(t.stroops)+' '+assetLabel(asset)+' dari '+t.count+' iuran');
+  for(const [asset,t] of totals.sender)totalLines.push('Total yang alamat ini kirim dan bisa reclaim sebagai pengirim: '+fromStroops(t.stroops)+' '+assetLabel(asset)+' dari '+t.count+' iuran (bukan pot penerima)');
   out.innerHTML=totalLines.map(t=>'<p class="total">'+esc(t)+'</p>').join('')
    +(nextChange?'<p class="muted">Perubahan status terdekat: '+esc(fmtTime(nextChange))+'.</p>':'')
    +(truncated?'<p class="warn">Peringatan: hasil dipotong di '+rows.length+' balance pertama ('+MAX_PAGES+' halaman Horizon). Total di atas belum tentu lengkap untuk alamat ini.</p>':'<p class="muted">'+rows.length+' claimable balance aktif, semua halaman Horizon terbaca.</p>')
@@ -136,6 +143,7 @@ document.getElementById('go').onclick=async()=>{
       +'<a href="https://stellar.expert/explorer/testnet/claimable-balance/'+encodeURIComponent(b.id)+'" target="_blank" rel="noopener">Lihat di explorer testnet</a>'
       +'<details><summary>Detail teknis</summary><span class="muted">ID: '+esc(b.id)+'<br>'+esc(JSON.stringify(b.claimants))+'</span></details></div>';
   }).join('');
- }catch(e){out.innerHTML='<p>Gagal memuat: '+esc(e.message)+'</p>'}
+ }catch(e){if(seq===requestSeq)out.innerHTML='<p>Gagal memuat: '+esc(e.message)+'</p>'}
+ finally{if(seq===requestSeq){goBtn.disabled=false;exBtn.disabled=false}}
 };
 </script></body></html>
