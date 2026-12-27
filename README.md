@@ -16,8 +16,8 @@
 
 **Check it yourself — hosted demo (testnet, no real money):**
 [https://ariefkurniax.github.io/gotong-arisan-stellar/ui/](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/)
-· **Demo video (75s, English narration + captions):**
-[`demo/gotong-demo-75s.mp4`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/demo/gotong-demo-75s.mp4)
+· **Demo video (87s, English narration + captions):**
+[`demo/gotong-demo-87s.mp4`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/demo/gotong-demo-87s.mp4)
 — the read-only member page, live on GitHub Pages. It reads Stellar
 **testnet only** (test XLM, no real money), no keys, no signing. Source:
 [`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html).
