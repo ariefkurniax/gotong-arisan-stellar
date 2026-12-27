@@ -16,13 +16,16 @@
 
 **Check it yourself — hosted demo (testnet, no real money):**
 [https://ariefkurniax.github.io/gotong-arisan-stellar/ui/](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/)
+· **Demo video (75s, English narration + captions):**
+[`demo/gotong-demo-75s.mp4`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/demo/gotong-demo-75s.mp4)
 — the read-only member page, live on GitHub Pages. It reads Stellar
 **testnet only** (test XLM, no real money), no keys, no signing. Source:
 [`ui/index.html`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/ui/index.html).
 **Language note:** the UI labels are in Indonesian (the members' language);
 in English they read: *Cek Arisan* = "check the arisan", *Alamat yang
 dicek* = "address to check", *Cek di Horizon testnet* = "check on Horizon
-testnet", *Lihat contoh live terkunci* = "view the live locked example",
+testnet", *Lihat contoh live terkunci — legacy* = "view the live locked example
+(legacy, old predicate with no expiry)",
 *terkunci* = "locked", *Pengirim/sponsor* = "sender/sponsor".
 
 Arisan is how millions of Indonesians save together: a group contributes a fixed
@@ -50,7 +53,17 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
 - The organizer is **not a claimant on any contribution** — cryptographically,
   they cannot touch the pot.
 - The group configuration (name, member-set hash, rotation-order hash,
-  contribution) is recorded on-chain in the organizer's account data entries.
+  contribution) is recorded on-chain in the organizer's account data
+  entries (`manageData`). **Those entries are mutable, not immutable:**
+  whoever controls the organizer account can overwrite or delete them in
+  a later transaction, so the current entries alone are not proof of the
+  group members originally agreed — verify them against the registration
+  transaction and the hash agreed at the start. Changing the entries
+  cannot redirect an already-locked contribution (its two claimants were
+  fixed when the balance was created), but members who blindly trust the
+  current entries could be misled about membership or order for future
+  rounds. That is the trust boundary of the config hash: a checkable
+  commitment as of its registration transaction, not a permanent record.
 - Every contribution and claim is a public Stellar transaction. The ledger is
   the group ledger book; any member can verify the whole history in an explorer.
 
@@ -75,6 +88,12 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   and reclaim their own unclaimed contribution, but has no claim on any
   other member's contribution — the organizer role itself never adds a
   claimant.**
+
+  **The boundary in one line:** a pure organizer never claims anything,
+  on any round; an organizer-as-member claims only what any member
+  could — the pot in their own round as recipient, and reclaim of their
+  own unclaimed contribution as sender — and never another member's pot
+  or contribution.
 - **A member who does not pay.** Gotong cannot force anyone to contribute —
   no protocol can pull money a member never locked. What it changes is
   visibility: the pot is only the contributions actually locked on-chain,
@@ -84,6 +103,18 @@ Gotong removes the treasurer from the money path entirely, using Stellar's nativ
   who did lock can reclaim after `reclaimAt` if the recipient never claims.
   Social enforcement (the group seeing exactly who paid) replaces blind
   trust, but default risk itself is not solved by cryptography.
+
+## Trust boundaries
+
+| Party / component | Trusted for | Not trusted / cannot do | How members verify |
+|---|---|---|---|
+| Stellar network | Enforcing each balance's time predicate exactly as created | Cannot force a member to lock a contribution | Claim/reclaim transactions and rejections in an explorer |
+| Pure organizer | Registering the group config and coordinating rounds | Is never a claimant; cannot claim, redirect, or touch any locked contribution | Compare the organizer address against the two claimants on each balance |
+| Organizer-as-member | The above, plus contributing like a member | Claims only their own round's pot and reclaim of their own contribution; the organizer hat adds no claim on anyone else's money | Same claimant check, per balance |
+| Sender (member) | Actually locking their contribution | Cannot claim another member's contribution, or reclaim before `reclaimAt` | Their lock transaction is public; a missing lock is publicly visible |
+| Recipient | Claiming inside `unlockAt <= t < reclaimAt` | Cannot claim early, and on new balances cannot claim at/after `reclaimAt` (legacy balances without expiry are labelled as such) | Claim transaction timestamp vs the balance's predicate |
+| Group config (`manageData` entries + hashes) | A hash commitment as of the registration transaction | **Mutable:** the organizer account holder can overwrite/delete the current entries later; they are not an immutable record and cannot change already-locked balances | Check the registration transaction / agreed hash, not only the current entries |
+| Hosted UI, Horizon, explorer | Read-only display of public testnet data | No keys, no signing; cannot move funds. A wrong/down Horizon can mislead the display, and unknown/foreign predicates are excluded from totals rather than guessed | Cross-check the Horizon / stellar.expert links in the evidence tables below |
 
 ## Who it is for
 
@@ -135,15 +166,21 @@ keys, no signing) that reads Horizon testnet: paste an address to see the
 claimable balances still active for it. Totals are shown per asset and per
 role — pot as round recipient separately from amounts the same address sent
 and could reclaim as sender, so a sender checking their own address never
-sees reclaimable contributions mislabelled as a recipient pot. Each balance
+sees reclaimable contributions mislabelled as a recipient pot. A balance
+whose predicate does not exactly match a Gotong recipient/sender lock
+shape is labelled unknown and excluded from both totals — it is never
+counted into the recipient pot by fallback. Each balance
 shows its status against the current time (locked / claimable now / expired
 for the recipient, sender reclaim next), the sender, and the claim window in
 plain language with WIB (Asia/Jakarta) dates. The page follows Horizon
 pagination (50 per page, up to 10 pages) and warns explicitly if results
 were truncated instead of silently stopping at 50. Members can verify who
 has paid and when the pot unlocks without trusting the organizer's
-notebook. Open the file in a browser, or serve the folder with any static
-file server. While a lookup is loading both buttons are disabled, a
+notebook. **Use the hosted demo first:**
+[https://ariefkurniax.github.io/gotong-arisan-stellar/ui/](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/)
+— nothing to install or serve. (Optional, secondary alternative for
+offline/local inspection only: open `ui/index.html` as a local file, or
+serve the folder with any static file server.) While a lookup is loading both buttons are disabled, a
 request token makes only the latest lookup render (a slow earlier response
 can never overwrite a newer one), and totals/counts are kept per asset
 and per role so mixed assets are never added or counted together.
@@ -168,9 +205,13 @@ contribution is locked right now for recipient
 that recipient only from 23 Jan 2027 09:00 WIB, reclaimable by the sender
 only from 30 Jan 2027 if never claimed (lock tx
 `7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8`).
-Open `ui/index.html` and click the live-example button, or check the
+On the [hosted demo](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/),
+click the **legacy** live-example button (*Lihat contoh live terkunci —
+legacy*), or check the
 [claimable balance on the testnet explorer](https://stellar.expert/explorer/testnet/claimable-balance/000000003bbf329bffd800bcfd00fa07aeb28014db1a2ecb5d6812beff4f4e91df35778b).
-Nobody else — in particular no organizer — is a claimant.
+(Opening the local `ui/index.html` file and clicking the same button is
+only an optional, secondary alternative.) Nobody else — in particular no
+organizer — is a claimant.
 
 ## How to run
 
@@ -188,8 +229,8 @@ npm run proof
 ```
 
 - `npm ci` installs the exact locked dependencies (seconds to ~1 minute).
-- `npm test` runs the 9 unit tests, no network, ~2 seconds. **Expected
-  success output:** `tests 9`, `pass 9`, `fail 0`.
+- `npm test` runs the 10 unit tests, no network, ~2 seconds. **Expected
+  success output:** `tests 10`, `pass 10`, `fail 0`.
 - `npm run proof` runs the fresh expiring-window proof on Stellar
   **testnet** with ephemeral Friendbot-funded accounts. It waits for real
   time locks (unlock after ~30 s, reclaim window after ~90 s), so expect
@@ -294,10 +335,11 @@ no real money):
 
 **Exact checkable figures** (re-verified 27 Dec 2026):
 
-- Unit tests: `npm test` passes **9/9** (rotation logic, claim
+- Unit tests: `npm test` passes **10/10** (rotation logic, claim
   predicates incl. boundary times unlockAt-1/unlockAt/reclaimAt-1/
   reclaimAt/reclaimAt+1, organizer enforcement, exact balance-lookup
-  matching; no network).
+  matching, and strict UI role classification so unknown/foreign
+  predicates never count into the recipient pot; no network).
 - Recorded demo transactions: **16 recorded testnet transactions** in
   [`demo-state.json`](demo-state.json) — 5 from the first demo run
   (20 Dec 2026: group registration, 2 contributions locked, 2 claims) and
@@ -340,7 +382,7 @@ against.
 | Recipient claim at/after `reclaimAt` is rejected (window expired, no first-claim-wins race) | [`evidence-2026-12-27.json` → `recipientClaimAfterReclaimRejected: true`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/evidence-2026-12-27.json) · lock tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/d807ea7aa0a57cf2acf7f8f6f67c1bc6636c4de750732a0d7ded8881a1f080cf) |
 | Sender reclaims after `reclaimAt` when the recipient never claims | Reclaim tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/c66df094dee3fa1425d2597be25d73fa56765b5ae3daf24287b1733ce79ceb33) · earlier extended-demo reclaim [explorer](https://stellar.expert/explorer/testnet/tx/2bea1e6975365e6ab44f2587d19012c70fea240bc8cce95016bc01d4b4529a4d) |
 | A pure organizer is never a claimant and cannot touch the pot | Proof organizer account [`GA4UL4CQ…STDYJ5` on Horizon testnet](https://horizon-testnet.stellar.org/accounts/GA4UL4CQDGYJMQKZR2GY5FP6A6Z4KCK7C632XXU46XP6GFTYORSTDYJ5) (compare its address against the claimants in [`evidence-2026-12-27.json`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/evidence-2026-12-27.json)) · predicate code [`src/predicates.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/src/predicates.js) |
-| Unit tests pass 9/9 (rotation, predicates incl. boundaries, organizer enforcement) | Test source [`test/rotation.test.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/test/rotation.test.js) — run `npm test`, expect `pass 9`, `fail 0` |
+| Unit tests pass 10/10 (rotation, predicates incl. boundaries, organizer enforcement, strict UI role classification) | Test sources [`test/rotation.test.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/test/rotation.test.js) + [`test/ui-role.test.js`](https://github.com/ariefkurniax/gotong-arisan-stellar/blob/main/test/ui-role.test.js) — run `npm test`, expect `pass 10`, `fail 0` |
 | Live locked example: 5 test XLM still locked (legacy predicate, see label above) | [Hosted UI on GitHub Pages](https://ariefkurniax.github.io/gotong-arisan-stellar/ui/) · [claimable balance on the testnet explorer](https://stellar.expert/explorer/testnet/claimable-balance/000000003bbf329bffd800bcfd00fa07aeb28014db1a2ecb5d6812beff4f4e91df35778b) · lock tx on [Horizon testnet](https://horizon-testnet.stellar.org/transactions/7733a683366dc38f1081386ba72be71c2cf9ec396abc88438d3ffa94c2c25fa8) |
 
 Judge quick verification — every transaction above, clickable:
@@ -396,8 +438,11 @@ Round r:  recipient = members[(r-1) % n]
 - **Demo-grade edges, known and not hidden.** Member secrets in the demo
   are ephemeral, so a crashed demo run can strand its testnet balances.
   The group configuration recorded on-chain is a hash commitment, not a
-  full member list. These are testnet-demo limits to fix before any
-  real-money use, not properties claimed as solved.
+  full member list, and its `manageData` entries are **mutable** by the
+  organizer account holder (overwrite/delete in a later transaction) —
+  verify the registration transaction/agreed hash, not only the current
+  entries (see "Trust boundaries"). These are testnet-demo limits to
+  fix before any real-money use, not properties claimed as solved.
 
 ## Roadmap
 

@@ -7,53 +7,93 @@
 <p class="muted">Halaman baca-saja Stellar <b>testnet</b> (uang percobaan, bukan uang asli). Tempel alamat untuk melihat claimable balance yang masih aktif untuknya: peran alamat itu (penerima giliran atau pengirim yang bisa reclaim), statusnya sekarang, siapa pengirimnya, dan kapan jendela klaimnya. Tidak ada kunci, tidak ada tanda tangan. Semua tanggal ditampilkan dalam WIB (Asia/Jakarta).</p>
 <label>Alamat yang dicek (G…)<input id="addr" placeholder="G..." autocomplete="off"></label>
 <button id="go">Cek di Horizon testnet</button>
-<button id="example" type="button">Lihat contoh live terkunci (testnet, 5 XLM, buka 23 Jan 2027)</button>
+<button id="example" type="button">Lihat contoh live terkunci — legacy (testnet, 5 XLM, predicate lama tanpa kedaluwarsa, buka 23 Jan 2027)</button>
+<p class="muted">Contoh <b>legacy</b>: balance lama ini memakai predicate penerima tanpa kedaluwarsa. Iuran baru memakai jendela klaim yang kedaluwarsa di <i>reclaimAt</i>, jadi penerima dan pengirim tidak pernah sama-sama bisa klaim.</p>
 <div id="out" aria-live="polite"></div>
 <script>
 const out=document.getElementById('out');
 const EXAMPLE_RECIPIENT='GB2ERLVZXIH7YZTK2LXSDRVJF5IXAAZSIEHNBBIJLYIAGXZPLVIBNZGM';
 const MAX_PAGES=10; // 50 per halaman dari Horizon, maks 500 balance
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-// Horizon predicate shapes for Gotong locks:
+// Horizon predicate shapes for Gotong locks (exactly these, nothing else):
 //   recipient (baru): {and:[{not:{abs_before_epoch:unlock}},{abs_before_epoch:reclaim}]}
-//   recipient (lama): {not:{abs_before_epoch:unlock}}  (tanpa kedaluwarsa)
+//   recipient (legacy): {not:{abs_before_epoch:unlock}}  (tanpa kedaluwarsa)
 //   sender reclaim:   {not:{abs_before_epoch:reclaim}}
 // windowOf returns {from, until} in unix seconds (either may be null),
-// or null for a predicate shape this page does not understand.
+// or null for any other/foreign predicate shape (unconditional, relative
+// time, extra keys, duplicated bounds, empty/invalid windows, ...).
+// Keep windowOf/roleOf as plain top-level functions: test/ui-role.test.js
+// extracts and unit-tests this exact inline logic.
 function windowOf(predicate){
-  if(!predicate||typeof predicate!=='object')return null;
+  if(!predicate||typeof predicate!=='object'||Array.isArray(predicate))return null;
+  if(Object.keys(predicate).length!==1)return null;
+  const epoch=v=>{
+    if(!/^\d+$/.test(String(v)))return null;
+    const n=Number(v); return Number.isSafeInteger(n)&&n>0?n:null;
+  };
   if(Array.isArray(predicate.and)){
+    if(predicate.and.length!==2)return null;
     let from=null,until=null;
     for(const part of predicate.and){
       const w=windowOf(part); if(!w)return null;
-      if(w.from!==null)from=w.from;
-      if(w.until!==null)until=w.until;
+      if(w.from!==null){if(from!==null)return null;from=w.from}
+      if(w.until!==null){if(until!==null)return null;until=w.until}
     }
+    if(from===null||until===null||from>=until)return null;
     return {from,until};
   }
-  const notEpoch=predicate.not&&predicate.not.abs_before_epoch;
-  if(notEpoch!==undefined){
-    const n=Number(notEpoch); return Number.isFinite(n)&&n>0?{from:n,until:null}:null;
+  if(predicate.not!==undefined){
+    const inner=predicate.not;
+    if(!inner||typeof inner!=='object'||Array.isArray(inner))return null;
+    if(Object.keys(inner).length!==1||inner.abs_before_epoch===undefined)return null;
+    const n=epoch(inner.abs_before_epoch);
+    return n===null?null:{from:n,until:null};
   }
   if(predicate.abs_before_epoch!==undefined){
-    const n=Number(predicate.abs_before_epoch); return Number.isFinite(n)&&n>0?{from:null,until:n}:null;
+    const n=epoch(predicate.abs_before_epoch);
+    return n===null?null:{from:null,until:n};
   }
   return null;
 }
-// Role is decided by the lock shape and sponsor, never by which address
-// was typed: a sender checking their own address must not see their
-// reclaimable contributions labelled as a recipient pot.
+// Role is decided strictly by the whole lock shape, never by which
+// address was typed, and there is NO fallback to 'recipient': a Gotong
+// lock has exactly two claimants (recipient + sender/sponsor) whose
+// predicates match each other (new: recipient until == sender reclaim
+// from; legacy: recipient from < sender reclaim from). Anything else —
+// unknown/foreign predicate, lone claimant, mismatched companion, extra
+// claimant — is 'unknown' and must not count into the recipient pot
+// (or the sender-reclaim total).
 function roleOf(claimant,balance){
-  const w=windowOf(claimant.predicate);
-  if(w&&w.until!==null)return 'recipient';
-  if(balance.sponsor&&claimant.destination===balance.sponsor)return 'sender';
-  return 'recipient';
+  const w=windowOf(claimant&&claimant.predicate);
+  if(!w||!balance||!Array.isArray(balance.claimants))return 'unknown';
+  if(balance.claimants.length!==2||!balance.claimants.includes(claimant))return 'unknown';
+  if(!balance.sponsor)return 'unknown';
+  const other=balance.claimants.find(c=>c!==claimant);
+  const ow=other?windowOf(other.predicate):null;
+  if(!other||!ow)return 'unknown';
+  const isSponsor=claimant.destination===balance.sponsor;
+  const otherIsSponsor=other.destination===balance.sponsor;
+  if(isSponsor===otherIsSponsor)return 'unknown'; // exactly one sender/sponsor
+  if(isSponsor){
+    // Sender reclaim: NOT(before reclaimAt), companion is the recipient.
+    if(w.from===null||w.until!==null)return 'unknown';
+    const recipientOk=(ow.from!==null&&ow.until===w.from&&ow.from<ow.until)
+      ||(ow.from!==null&&ow.until===null&&ow.from<w.from); // legacy recipient
+    return recipientOk?'sender':'unknown';
+  }
+  // Recipient: companion must be the sender reclaiming at reclaimAt.
+  if(ow.from===null||ow.until!==null)return 'unknown';
+  if(w.from!==null&&w.until!==null)
+    return w.from<w.until&&ow.from===w.until?'recipient':'unknown';
+  if(w.from!==null&&w.until===null)
+    return ow.from>w.from?'recipient':'unknown'; // legacy, no expiry
+  return 'unknown';
 }
 function fmtTime(epoch){
   return new Date(epoch*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'full',timeStyle:'short'})+' WIB';
 }
 function statusOf(window,role,now){
-  if(!window)return 'Predicate tidak dikenal halaman ini, lihat detail teknis';
+  if(role==='unknown'||!window)return 'Predicate tidak dikenal/asing — tidak dihitung ke pot penerima, lihat detail teknis';
   if(window.from!==null&&now<window.from){
     return role==='sender'
       ? 'Terkunci — reclaim bisa mulai '+fmtTime(window.from)
@@ -81,7 +121,10 @@ function fromStroops(v){
 function assetLabel(asset){return asset==='native'?'XLM (testnet)':asset}
 function claimantLine(c,balance,now){
   const role=roleOf(c,balance);
-  const label=role==='sender'?'Pengirim (reclaim)':'Penerima giliran';
+  const w=windowOf(c.predicate);
+  const label=role==='sender'?'Pengirim (reclaim)'
+    :role==='recipient'?(w&&w.until===null?'Penerima giliran (legacy, predicate lama tanpa kedaluwarsa)':'Penerima giliran')
+    :'Peran tidak dikenal (predicate asing/tidak dikenal)';
   return '<li><b>'+esc(label)+'</b> — <span class="badge">'+esc(statusOf(windowOf(c.predicate),role,now))+'</span>'
     +'<br><span class="muted">'+esc(c.destination)+'</span></li>';
 }
@@ -116,11 +159,14 @@ document.getElementById('go').onclick=async()=>{
   // Separate totals AND counts per asset AND per role of the queried
   // address, so a mixed-asset total never borrows another asset's count.
   const totals={recipient:new Map(),sender:new Map()}; // asset -> {stroops,count}
-  let nextChange=null;
+  let nextChange=null, unknownCount=0;
   for(const b of rows){
     for(const c of (b.claimants||[])){
       if(c.destination!==a)continue;
       const role=roleOf(c,b);
+      // Unknown/foreign predicates are shown on their card but excluded
+      // from BOTH totals — never counted into the recipient pot.
+      if(role==='unknown'){unknownCount++;continue}
       const stroops=toStroops(b.amount);
       if(stroops!==null){
         const t=totals[role].get(b.asset)||{stroops:0n,count:0};
@@ -134,6 +180,7 @@ document.getElementById('go').onclick=async()=>{
   const totalLines=[];
   for(const [asset,t] of totals.recipient)totalLines.push('Total pot untuk alamat ini sebagai penerima giliran: '+fromStroops(t.stroops)+' '+assetLabel(asset)+' dari '+t.count+' iuran');
   for(const [asset,t] of totals.sender)totalLines.push('Total yang alamat ini kirim dan bisa reclaim sebagai pengirim: '+fromStroops(t.stroops)+' '+assetLabel(asset)+' dari '+t.count+' iuran (bukan pot penerima)');
+  if(unknownCount)totalLines.push('Peringatan: '+unknownCount+' claimable balance untuk alamat ini predicate-nya tidak dikenal/asing, jadi tidak dihitung ke total pot penerima maupun total reclaim pengirim.');
   out.innerHTML=totalLines.map(t=>'<p class="total">'+esc(t)+'</p>').join('')
    +(nextChange?'<p class="muted">Perubahan status terdekat: '+esc(fmtTime(nextChange))+'.</p>':'')
    +(truncated?'<p class="warn">Peringatan: hasil dipotong di '+rows.length+' balance pertama ('+MAX_PAGES+' halaman Horizon). Total di atas belum tentu lengkap untuk alamat ini.</p>':'<p class="muted">'+rows.length+' claimable balance aktif, semua halaman Horizon terbaca.</p>')

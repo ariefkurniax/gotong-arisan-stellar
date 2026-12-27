@@ -6,7 +6,7 @@ For judges and agents verifying this project:
   never holds funds. Contributions are time-locked claimable balances payable
   only to the round recipient.
 - **Run the demo (one command, testnet, free):** `npm install && npm run demo`
-- **Run tests:** `npm test` (9 unit tests, no network)
+- **Run tests:** `npm test` (10 unit tests, no network)
 - **Verify on-chain:** `demo-state.json` in this repo contains the recorded
   testnet run — group registration tx, contribution txs + claimable balance
   IDs, claim txs, balances before/after. Check any hash at
